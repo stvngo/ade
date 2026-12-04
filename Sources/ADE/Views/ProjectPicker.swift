@@ -207,6 +207,7 @@ struct ProjectSearchPanel: View {
                 HStack(spacing: 14) {
                     Button { browse() } label: {
                         Label("Open folder…", systemImage: "folder").font(.system(size: 12, weight: .medium))
+                            .lineLimit(1).fixedSize()
                     }
                     .buttonStyle(HoverButtonStyle(padding: 4))
                     Text((store.settings.workspaceRoots.first ?? "~").abbreviatingHome)

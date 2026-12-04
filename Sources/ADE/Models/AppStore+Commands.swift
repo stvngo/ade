@@ -19,6 +19,17 @@ extension AppStore {
             let days = Int(msg.args.first ?? "1") ?? 1
             bridge.respond(msg.requestId, calendar?.agendaText(days: days) ?? "Calendar unavailable.")
 
+        case "todo.add":
+            let text = msg.args.joined(separator: " ")
+            guard !text.trimmingCharacters(in: .whitespaces).isEmpty else {
+                bridge.respond(msg.requestId, "usage: ade todo.add \"<text>\""); return
+            }
+            addTodo(text)
+            bridge.respond(msg.requestId, "Added to Today: \(text)")
+
+        case "todo.list":
+            bridge.respond(msg.requestId, todoListText)
+
         default:
             bridge.respond(msg.requestId, "ade: unknown command '\(msg.command)'. Run `ade help`.")
         }

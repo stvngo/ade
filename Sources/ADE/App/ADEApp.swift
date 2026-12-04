@@ -61,6 +61,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window = w
     }
 
+    /// ade://todos · ade://search · ade://home · ade://open?path=/some/dir · ade://todo/add?text=…
+    func handleURL(_ url: URL) {
+        let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
+        let query = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { a, _ in a })
+        switch (url.host ?? "") + url.path {
+        case "todos": store.overlay = .todos
+        case "search": store.overlay = .projectSearch
+        case "home": store.overlay = nil; store.select(nil)
+        case "open": if let path = query["path"] { store.openProject(path: path, prompt: query["prompt"]) }
+        case "todo/add": if let text = query["text"] { store.addTodo(text); store.overlay = .todos }
+        default: break
+        }
+    }
+
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showMainWindow()
         return true
@@ -88,6 +102,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             guard let store = self?.store else { return }
             self?.showMainWindow()
             for url in urls {
+                if url.scheme == "ade" { self?.handleURL(url); continue }
                 var isDir: ObjCBool = false
                 FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir)
                 if isDir.boolValue {

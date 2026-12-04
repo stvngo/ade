@@ -481,9 +481,10 @@ final class AppStore: ObservableObject {
 
     /// Creates a git worktree for a project and starts a claude session inside it.
     /// The workspace appears immediately with a spinner while git runs.
+    @discardableResult
     func createWorktree(projectId: UUID, name: String, prompt: String?, focus: Bool,
-                        completion: ((Result<(Workspace, Session), Error>) -> Void)? = nil) {
-        guard let root = rootWorkspace(of: projectId) else { return }
+                        completion: ((Result<(Workspace, Session), Error>) -> Void)? = nil) -> UUID? {
+        guard let root = rootWorkspace(of: projectId) else { return nil }
         var slug = name.slugified
         if slug.isEmpty { slug = "agent" }
         if slug.count > 40 { slug = String(slug.prefix(40)).trimmingCharacters(in: CharacterSet(charactersIn: "-")) }
@@ -532,6 +533,7 @@ final class AppStore: ObservableObject {
                 }
             }
         }
+        return session.id
     }
 
     /// Removes a worktree workspace. Throws if git refuses (e.g. uncommitted changes) and `force` is false.

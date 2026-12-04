@@ -34,6 +34,11 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSPrincipalClass</key><string>NSApplication</string>
+  <key>CFBundleURLTypes</key>
+  <array><dict>
+    <key>CFBundleURLName</key><string>dev.ade.app</string>
+    <key>CFBundleURLSchemes</key><array><string>ade</string></array>
+  </dict></array>
   <key>NSCalendarsFullAccessUsageDescription</key>
   <string>ADE shows today's events and lets your agents read your calendar with the ade CLI.</string>
   <key>NSCalendarsUsageDescription</key>
