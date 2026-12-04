@@ -82,46 +82,68 @@ final class ShellEnvironment {
     @discardableResult
     static func run(_ executable: String, _ args: [String], cwd: String? = nil,
                     env: [String: String]? = nil, timeout: TimeInterval = 30) -> String? {
+        guard let r = execute(executable, args, cwd: cwd, env: env, timeout: timeout, mergeStderr: false) else { return nil }
+        return r.output
+    }
+
+    /// Runs a command, returning (exit status, stdout+stderr).
+    static func runCapturing(_ executable: String, _ args: [String], cwd: String? = nil,
+                             timeout: TimeInterval = 60) -> (Int32, String) {
+        guard let r = execute(executable, args, cwd: cwd, env: shared.variables, timeout: timeout, mergeStderr: true) else {
+            return (-1, "timed out or failed to launch \(executable.lastPathComponent)")
+        }
+        return (r.status, r.output)
+    }
+
+    /// Process runner that never waits for pipe EOF. Terminal children are spawned with
+    /// forkpty and can inherit a pipe's write end, so EOF may never arrive; instead we
+    /// collect output while the process runs and drain non-blockingly once it exits.
+    private static func execute(_ executable: String, _ args: [String], cwd: String?, env: [String: String]?,
+                                timeout: TimeInterval, mergeStderr: Bool) -> (status: Int32, output: String)? {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: executable)
         process.arguments = args
         if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
         if let env { process.environment = env }
-        let out = Pipe()
-        process.standardOutput = out
-        process.standardError = FileHandle.nullDevice
+        let pipe = Pipe()
+        let readFD = pipe.fileHandleForReading.fileDescriptor
+        _ = fcntl(readFD, F_SETFD, FD_CLOEXEC)
+        _ = fcntl(pipe.fileHandleForWriting.fileDescriptor, F_SETFD, FD_CLOEXEC)
+        process.standardOutput = pipe
+        process.standardError = mergeStderr ? pipe : FileHandle.nullDevice
         process.standardInput = FileHandle.nullDevice
-        do { try process.run() } catch { return nil }
 
+        let lock = NSLock()
         var data = Data()
-        let group = DispatchGroup()
-        group.enter()
-        DispatchQueue.global().async {
-            data = out.fileHandleForReading.readDataToEndOfFile()
-            group.leave()
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            let chunk = handle.availableData
+            lock.lock(); data.append(chunk); lock.unlock()
         }
-        if group.wait(timeout: .now() + timeout) == .timedOut {
-            process.terminate()
+        let done = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in done.signal() }
+        do { try process.run() } catch {
+            pipe.fileHandleForReading.readabilityHandler = nil
             return nil
         }
-        process.waitUntilExit()
-        return String(decoding: data, as: UTF8.self)
-    }
+        // Our copy of the write end must be closed so only the child holds it.
+        try? pipe.fileHandleForWriting.close()
 
-    /// Runs a command, returning (exit status, stdout+stderr).
-    static func runCapturing(_ executable: String, _ args: [String], cwd: String? = nil) -> (Int32, String) {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: executable)
-        process.arguments = args
-        if let cwd { process.currentDirectoryURL = URL(fileURLWithPath: cwd) }
-        process.environment = shared.variables
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        process.standardInput = FileHandle.nullDevice
-        do { try process.run() } catch { return (-1, error.localizedDescription) }
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        let timedOut = done.wait(timeout: .now() + timeout) == .timedOut
+        if timedOut { process.terminate() }
+        pipe.fileHandleForReading.readabilityHandler = nil
+
+        // Drain whatever is left without blocking.
+        let flags = fcntl(readFD, F_GETFL)
+        _ = fcntl(readFD, F_SETFL, flags | O_NONBLOCK)
+        var buffer = [UInt8](repeating: 0, count: 65536)
+        while true {
+            let n = read(readFD, &buffer, buffer.count)
+            if n <= 0 { break }
+            lock.lock(); data.append(contentsOf: buffer[0..<n]); lock.unlock()
+        }
+        try? pipe.fileHandleForReading.close()
+        if timedOut { return nil }
+        lock.lock(); defer { lock.unlock() }
         return (process.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 }

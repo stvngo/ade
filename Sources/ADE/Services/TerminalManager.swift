@@ -82,6 +82,8 @@ final class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
         }
         v.startProcess(executable: executable, args: args, environment: environment,
                        execName: nil, currentDirectory: workspace.path)
+        // Don't let later terminals inherit this PTY's primary side.
+        if let fd = v.process?.childfd, fd >= 0 { _ = fcntl(fd, F_SETFD, FD_CLOEXEC) }
         store?.sessionProcessStarted(session.id)
     }
 
