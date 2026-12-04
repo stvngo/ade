@@ -150,3 +150,53 @@ struct HoverButtonStyle: ButtonStyle {
         }
     }
 }
+
+/// ↑/↓ handling for lists driven from a focused text field. A local event monitor is used
+/// because the field editor consumes arrow keys before `.onKeyPress` sees them.
+private final class ArrowKeyMonitor {
+    var monitor: Any?
+    var up: () -> Void = {}
+    var down: () -> Void = {}
+
+    func start() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, event.modifierFlags.intersection([.command, .control, .option]).isEmpty else { return event }
+            switch event.keyCode {
+            case 125: self.down(); return nil
+            case 126: self.up(); return nil
+            default: return event
+            }
+        }
+    }
+
+    func stop() {
+        if let monitor { NSEvent.removeMonitor(monitor) }
+        monitor = nil
+    }
+
+    deinit { stop() }
+}
+
+private struct ArrowKeysModifier: ViewModifier {
+    var up: () -> Void
+    var down: () -> Void
+    @State private var monitor = ArrowKeyMonitor()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear {
+                monitor.up = up
+                monitor.down = down
+                monitor.start()
+            }
+            .onDisappear { monitor.stop() }
+    }
+}
+
+extension View {
+    /// Calls `up` / `down` for the arrow keys while this view is on screen.
+    func arrowKeys(up: @escaping () -> Void, down: @escaping () -> Void) -> some View {
+        modifier(ArrowKeysModifier(up: up, down: down))
+    }
+}

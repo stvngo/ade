@@ -96,8 +96,6 @@ struct ProjectPickerList: View {
                     .focused($focused)
                     .onSubmit { choose(items, alternate: NSEvent.modifierFlags.contains(.option)) }
                     .onExitCommand { onCancel() }
-                    .onKeyPress(.downArrow) { move(1, count: items.count); return .handled }
-                    .onKeyPress(.upArrow) { move(-1, count: items.count); return .handled }
                     .onChange(of: query) { selection = 0 }
             }
             .padding(.horizontal, 12)
@@ -117,11 +115,15 @@ struct ProjectPickerList: View {
             }
             .padding(.horizontal, 6)
         }
+        .arrowKeys(up: { move(-1, count: currentCount) }, down: { move(1, count: currentCount) })
         .onAppear {
             focused = true
             if store.directoryCandidates.isEmpty { store.refreshDirectoryCandidates() }
         }
     }
+
+    /// Read at key-press time (the monitor closure outlives a single render).
+    private var currentCount: Int { entries.count }
 
     private func move(_ delta: Int, count: Int) {
         guard count > 0 else { return }

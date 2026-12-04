@@ -199,8 +199,6 @@ struct FilePickerPanel: View {
                         .focused($focused)
                         .onSubmit { open(items) }
                         .onExitCommand { store.overlay = nil }
-                        .onKeyPress(.downArrow) { selection = min(selection + 1, max(items.count - 1, 0)); return .handled }
-                        .onKeyPress(.upArrow) { selection = max(selection - 1, 0); return .handled }
                         .onChange(of: query) { selection = 0 }
                 }
                 .padding(12)
@@ -228,6 +226,8 @@ struct FilePickerPanel: View {
                 .padding(.horizontal, 6).padding(.bottom, 8)
             }
         }
+        .arrowKeys(up: { selection = max(selection - 1, 0) },
+                   down: { selection = min(selection + 1, max(filtered.count - 1, 0)) })
         .onAppear {
             focused = true
             let r = root

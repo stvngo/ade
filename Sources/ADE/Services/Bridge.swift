@@ -84,7 +84,7 @@ final class Bridge {
                 "PostToolUse": [["matcher": "*", "hooks": [["type": "command", "command": "'\(cli)' hook PostToolUse"]]]],
             ],
             "permissions": [
-                "allow": ["Bash(ade:*)", "Bash(ade *)"]
+                "allow": ["Bash(ade:*)"]
             ],
         ]
         if let data = try? JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys]) {
