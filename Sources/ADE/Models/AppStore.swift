@@ -392,6 +392,9 @@ final class AppStore: ObservableObject {
             guard FileManager.default.fileExists(atPath: path) else {
                 bridge.respond(msg.requestId, "ade: no such file: \(path)"); return
             }
+            guard Self.viewableExtensions.contains((path as NSString).pathExtension.lowercased()) else {
+                bridge.respond(msg.requestId, "ade: the viewer shows PDF and image files (png, jpg, gif, svg…), not \(path.lastPathComponent)"); return
+            }
             let wsId = session(sid)?.workspaceId ?? selectedWorkspace?.id
             if let wsId { openFile(path, in: wsId, focus: false) }
             bridge.respond(msg.requestId, "Opened \(path.lastPathComponent) beside the user in ADE.")

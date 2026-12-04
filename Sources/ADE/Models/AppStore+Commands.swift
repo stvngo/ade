@@ -4,6 +4,17 @@ import Foundation
 extension AppStore {
     func handleExtendedCommand(_ msg: BridgeMessage) {
         switch msg.command {
+        case "pdf.reply":
+            guard msg.args.count >= 2 else {
+                bridge.respond(msg.requestId, "usage: ade pdf.reply <thread-id> \"<text>\""); return
+            }
+            let id = msg.args[0].trimmingCharacters(in: .whitespaces)
+            if claudeRepliedToThread(id, text: msg.args[1]) {
+                bridge.respond(msg.requestId, "Replied in thread \(id).")
+            } else {
+                bridge.respond(msg.requestId, "ade: no PDF thread with id \(id)")
+            }
+
         case "calendar":
             let days = Int(msg.args.first ?? "1") ?? 1
             bridge.respond(msg.requestId, calendar?.agendaText(days: days) ?? "Calendar unavailable.")
