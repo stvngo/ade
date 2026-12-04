@@ -18,8 +18,10 @@ struct MainView: View {
                     content
                 }
             }
+            hoverCardLayer
             overlayLayer
         }
+        .coordinateSpace(name: "main")
         .ignoresSafeArea()
         .preferredColorScheme(.dark)
         .alert("ADE", isPresented: Binding(get: { store.errorMessage != nil },
@@ -53,6 +55,19 @@ struct MainView: View {
             }
         } else {
             HomeView()
+        }
+    }
+
+    /// The sidebar's hover card ("You asked" / "Did"), drawn beside the hovered row.
+    @ViewBuilder private var hoverCardLayer: some View {
+        if let card = store.hoverCard, store.sidebarVisible, store.overlay == nil, let s = store.session(card.id) {
+            GeometryReader { geo in
+                SessionCard(session: s)
+                    .fixedSize()
+                    .offset(x: 262 + 8, y: min(max(card.frame.minY - 6, 40), geo.size.height - 260))
+            }
+            .allowsHitTesting(false)
+            .transition(.opacity)
         }
     }
 

@@ -31,6 +31,8 @@ final class AppStore: ObservableObject {
     @Published var errorMessage: String?
     /// Bumped to ask the PDF view to scroll to a thread.
     @Published var focusThreadRequest: (id: String, nonce: UUID)?
+    /// Session whose hover card is shown next to the sidebar, and the row's frame.
+    @Published var hoverCard: (id: UUID, frame: CGRect)?
     /// Directories found under the workspace roots (for the project pickers).
     @Published var directoryCandidates: [DirectoryCandidate] = []
     private var scanning = false
@@ -68,6 +70,7 @@ final class AppStore: ObservableObject {
         load()
         terminals.store = self
         bridge.handler = { [weak self] msg in self?.handleBridge(msg) }
+        Notifier.shared.setUp(store: self)
         bridge.start()
 
         // Capture the login shell environment off the main thread so the first terminal opens fast.
@@ -447,14 +450,22 @@ final class AppStore: ObservableObject {
             if session(id)?.status == .needsInput { setStatus(id, .working) }
 
         case "Notification":
-            if session(id)?.status == .working { setStatus(id, .needsInput) }
+            if let s = session(id), s.status == .working {
+                setStatus(id, .needsInput)
+                if !appActive {
+                    Notifier.shared.notify(sessionId: id, title: "\(s.title) needs input",
+                                           body: json["message"] as? String ?? "Claude is waiting for you")
+                }
+            }
 
         case "Stop":
             updateSession(id) { $0.hasConversation = true }
             let viewing = appActive && selectedSessionId == id
             setStatus(id, viewing ? .idle : .finished)
             if let transcript = json["transcript_path"] as? String {
-                loadSummary(id, transcript: transcript, attempt: 0)
+                loadSummary(id, transcript: transcript, attempt: 0, notify: !appActive)
+            } else if !appActive, let s = session(id) {
+                Notifier.shared.notify(sessionId: id, title: "✓ \(s.title)", body: "Finished — ready for review")
             }
 
         default:
@@ -462,16 +473,21 @@ final class AppStore: ObservableObject {
         }
     }
 
-    private func loadSummary(_ id: UUID, transcript: String, attempt: Int) {
+    private func loadSummary(_ id: UUID, transcript: String, attempt: Int, notify: Bool) {
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let text = Transcript.lastAssistantText(at: transcript)
             DispatchQueue.main.async {
+                guard let self else { return }
                 if let text {
-                    self?.updateSession(id) { $0.summary = text }
-                } else if attempt < 3 {
+                    self.updateSession(id) { $0.summary = text }
+                }
+                if text == nil && attempt < 3 {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                        self?.loadSummary(id, transcript: transcript, attempt: attempt + 1)
+                        self.loadSummary(id, transcript: transcript, attempt: attempt + 1, notify: notify)
                     }
+                } else if notify, let s = self.session(id) {
+                    Notifier.shared.notify(sessionId: id, title: "✓ \(s.title)",
+                                           body: text.map { Transcript.oneLine($0, limit: 180) } ?? "Finished — ready for review")
                 }
             }
         }

@@ -185,7 +185,7 @@ struct SessionRow: View {
     @EnvironmentObject var store: AppStore
     let session: Session
     @State private var hover = false
-    @State private var showCard = false
+    @State private var rowFrame: CGRect = .zero
     @State private var hoverTask: DispatchWorkItem?
     @State private var renaming = false
     @State private var draftTitle = ""
@@ -253,20 +253,25 @@ struct SessionRow: View {
                 .stroke(review ? Theme.green.opacity(0.45) : .clear, lineWidth: 1)
         )
         .contentShape(Rectangle())
-        .onTapGesture { store.select(session.id) }
+        .onTapGesture { store.hoverCard = nil; store.select(session.id) }
+        .background(GeometryReader { geo in
+            Color.clear
+                .onAppear { rowFrame = geo.frame(in: .named("main")) }
+                .onChange(of: geo.frame(in: .named("main"))) { _, f in rowFrame = f }
+        })
         .onHover { h in
             hover = h
             hoverTask?.cancel()
             if h {
-                let task = DispatchWorkItem { showCard = true }
+                // Show the summary card after a short dwell. It's drawn in the main window
+                // (not a popover) so it never takes keyboard focus from the terminal.
+                let id = session.id
+                let task = DispatchWorkItem { store.hoverCard = (id, rowFrame) }
                 hoverTask = task
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8, execute: task)
-            } else {
-                showCard = false
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: task)
+            } else if store.hoverCard?.id == session.id {
+                store.hoverCard = nil
             }
-        }
-        .popover(isPresented: $showCard, arrowEdge: .trailing) {
-            SessionCard(session: session)
         }
         .contextMenu {
             Button("Rename…") { draftTitle = session.title; renaming = true }
@@ -309,6 +314,15 @@ struct SessionCard: View {
         }
         .padding(16)
         .frame(width: 380)
+        .background(
+            ZStack {
+                VisualEffectView(material: .hudWindow, blending: .withinWindow)
+                Theme.panel.opacity(0.8)
+            }
+        )
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(Color.white.opacity(0.09)))
+        .shadow(color: .black.opacity(0.4), radius: 24, y: 10)
     }
 
     private func row(icon: String, label: String, text: String) -> some View {
