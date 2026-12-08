@@ -62,6 +62,9 @@ system fonts throughout (SF Pro for UI, SF Mono for terminals).
 - **Activity graph** on Home: the contribution-style heatmap from Claude Code's `/stats`
   (`~/.claude/stats-cache.json`, topped up from recent transcripts), with sessions, messages, active
   days, streaks, most active day, favorite model and tokens. Hover a day for its counts.
+- **GitHub contributions** right under it: your last year of contributions from the GitHub GraphQL
+  API (`viewer.contributionsCollection.contributionCalendar`), fetched through the `gh` CLI, so
+  ADE never stores a token. Requires `gh auth login`. Refreshes every 30 minutes.
 
 **Calendar**
 - Next event in the top bar, today's agenda on Home, and `ade calendar [days]` so agents can check

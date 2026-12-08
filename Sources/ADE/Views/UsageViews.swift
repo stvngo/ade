@@ -159,27 +159,28 @@ struct UsageHoverCard: View {
     }
 }
 
-// MARK: - Activity heatmap (like Claude Code's /stats)
+// MARK: - Contribution grids (Claude /stats activity, GitHub contributions)
 
-struct ActivityHeatmap: View {
-    let summary: ActivitySummary
+/// A GitHub-style year grid: 7 rows (Sun–Sat) × up to 53 week columns ending this week.
+/// Cells scale to fill the available width.
+struct ContributionGrid: View {
+    /// Level 0–4 for a day (0 = none).
+    var level: (Date) -> Int
+    var tooltip: (Date) -> String
+    /// Five colours, from "none" to the highest level.
+    var palette: [Color]
+
     private let gap: CGFloat = 3
     private let labelWidth: CGFloat = 28
-    /// Measured width; cells scale to fill it (GitHub-style), between 8 and 16 pt.
     @State private var width: CGFloat = 760
 
     private var weeks: Int { max(10, min(53, Int((width - labelWidth - 6 + gap) / (8 + gap)))) }
-    private var cell: CGFloat {
-        min(16, max(8, (width - labelWidth - 6 + gap) / CGFloat(weeks) - gap))
-    }
-    static let claudeOrange = Color(red: 0.85, green: 0.47, blue: 0.34)
+    private var cell: CGFloat { min(16, max(8, (width - labelWidth - 6 + gap) / CGFloat(weeks) - gap)) }
 
     var body: some View {
         let columns = buildColumns()
-        let thresholds = levels()
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 6) {
-                // Weekday labels
                 VStack(alignment: .trailing, spacing: gap) {
                     Color.clear.frame(height: 12)
                     ForEach(0..<7, id: \.self) { i in
@@ -192,13 +193,11 @@ struct ActivityHeatmap: View {
                 HStack(alignment: .top, spacing: gap) {
                     ForEach(Array(columns.enumerated()), id: \.offset) { idx, column in
                         VStack(spacing: gap) {
-                            Text(monthLabel(column, index: idx, all: columns))
+                            Text(monthLabel(index: idx, all: columns))
                                 .font(.system(size: 9)).foregroundStyle(.tertiary)
                                 .fixedSize()
                                 .frame(width: cell, height: 12, alignment: .leading)
-                            ForEach(column, id: \.self) { day in
-                                cellView(day, thresholds: thresholds)
-                            }
+                            ForEach(column, id: \.self) { day in cellView(day) }
                         }
                     }
                 }
@@ -212,8 +211,8 @@ struct ActivityHeatmap: View {
             HStack(spacing: 4) {
                 Spacer()
                 Text("Less").font(.system(size: 9.5)).foregroundStyle(.tertiary)
-                ForEach(0..<5) { level in
-                    RoundedRectangle(cornerRadius: 2.5).fill(color(level)).frame(width: cell, height: cell)
+                ForEach(0..<5, id: \.self) { l in
+                    RoundedRectangle(cornerRadius: 2.5).fill(palette[l]).frame(width: cell, height: cell)
                 }
                 Text("More").font(.system(size: 9.5)).foregroundStyle(.tertiary)
             }
@@ -221,52 +220,66 @@ struct ActivityHeatmap: View {
     }
 
     @ViewBuilder
-    private func cellView(_ day: Date, thresholds: [Int]) -> some View {
+    private func cellView(_ day: Date) -> some View {
         let today = Calendar.current.startOfDay(for: Date())
         if day > today {
             Color.clear.frame(width: cell, height: cell)
         } else {
-            let a = summary.days[day] ?? DayActivity()
             RoundedRectangle(cornerRadius: 2.5)
-                .fill(color(level(a.messages, thresholds)))
-                .overlay(RoundedRectangle(cornerRadius: 2.5).stroke(day == today ? Color.white.opacity(0.5) : .clear, lineWidth: 1))
+                .fill(palette[max(0, min(4, level(day)))])
+                .overlay(RoundedRectangle(cornerRadius: 2.5)
+                    .stroke(day == today ? Color.white.opacity(0.5) : .clear, lineWidth: 1))
                 .frame(width: cell, height: cell)
-                .help(tooltip(day, a))
+                .help(tooltip(day))
         }
     }
 
-    private func tooltip(_ day: Date, _ a: DayActivity) -> String {
-        let date = day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
-        if a.messages == 0 { return "\(date): no activity" }
-        var s = "\(date): \(a.messages.formatted()) messages · \(a.sessions) session\(a.sessions == 1 ? "" : "s") · \(a.toolCalls.formatted()) tool calls"
-        if a.tokens > 0 { s += " · \(StatsFormat.tokens(a.tokens)) tokens" }
-        return s
-    }
-
-    /// Columns of 7 days (Sunday first), oldest first, ending with the current week.
     private func buildColumns() -> [[Date]] {
         let cal = Calendar.current
         let today = cal.startOfDay(for: Date())
         let weekday = cal.component(.weekday, from: today) // 1 = Sunday
         let thisSunday = cal.date(byAdding: .day, value: -(weekday - 1), to: today)!
         let start = cal.date(byAdding: .weekOfYear, value: -(weeks - 1), to: thisSunday)!
-        return (0..<weeks).map { w in
-            (0..<7).map { d in cal.date(byAdding: .day, value: w * 7 + d, to: start)! }
-        }
+        return (0..<weeks).map { w in (0..<7).map { d in cal.date(byAdding: .day, value: w * 7 + d, to: start)! } }
     }
 
-    private func monthLabel(_ column: [Date], index: Int, all: [[Date]]) -> String {
-        guard let first = column.first else { return "" }
-        let cal = Calendar.current
-        let month = cal.component(.month, from: first)
+    private func monthLabel(index: Int, all: [[Date]]) -> String {
         // No label in the first column or too close to the right edge to fit.
-        if index == 0 || index > all.count - 3 { return "" }
-        let prev = cal.component(.month, from: all[index - 1][0])
-        return month != prev ? first.formatted(.dateTime.month(.abbreviated)) : ""
+        guard index > 0, index <= all.count - 3, let first = all[index].first else { return "" }
+        let cal = Calendar.current
+        let changed = cal.component(.month, from: first) != cal.component(.month, from: all[index - 1][0])
+        return changed ? first.formatted(.dateTime.month(.abbreviated)) : ""
     }
 
-    /// Quartile thresholds over active days, so the colours adapt to how much Claude is used.
-    private func levels() -> [Int] {
+    static func dayLabel(_ day: Date) -> String {
+        day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year())
+    }
+}
+
+/// Claude Code activity (messages per day), in Claude orange.
+struct ActivityHeatmap: View {
+    let summary: ActivitySummary
+    static let claudeOrange = Color(red: 0.85, green: 0.47, blue: 0.34)
+    static let palette: [Color] = [Color.white.opacity(0.06), claudeOrange.opacity(0.3), claudeOrange.opacity(0.5),
+                                   claudeOrange.opacity(0.75), claudeOrange]
+
+    var body: some View {
+        let t = thresholds()
+        ContributionGrid(level: { day in level(summary.days[day]?.messages ?? 0, t) },
+                         tooltip: tooltip, palette: Self.palette)
+    }
+
+    private func tooltip(_ day: Date) -> String {
+        let a = summary.days[day] ?? DayActivity()
+        let date = ContributionGrid.dayLabel(day)
+        if a.messages == 0 { return "\(date): no Claude activity" }
+        var s = "\(date): \(a.messages.formatted()) messages · \(a.sessions) session\(a.sessions == 1 ? "" : "s") · \(a.toolCalls.formatted()) tool calls"
+        if a.tokens > 0 { s += " · \(StatsFormat.tokens(a.tokens)) tokens" }
+        return s
+    }
+
+    /// Quartiles over active days, so the colours adapt to how much Claude is used.
+    private func thresholds() -> [Int] {
         let counts = summary.days.values.map(\.messages).filter { $0 > 0 }.sorted()
         guard !counts.isEmpty else { return [1, 2, 3] }
         func q(_ p: Double) -> Int { counts[min(counts.count - 1, Int(Double(counts.count) * p))] }
@@ -280,15 +293,24 @@ struct ActivityHeatmap: View {
         if messages <= t[2] { return 3 }
         return 4
     }
+}
 
-    private func color(_ level: Int) -> Color {
-        switch level {
-        case 0: return Color.white.opacity(0.06)
-        case 1: return Self.claudeOrange.opacity(0.3)
-        case 2: return Self.claudeOrange.opacity(0.5)
-        case 3: return Self.claudeOrange.opacity(0.75)
-        default: return Self.claudeOrange
-        }
+/// GitHub contributions, using GitHub's own quartile levels and dark-mode greens.
+struct GitHubHeatmap: View {
+    let calendar: GitHubCalendar
+    static let palette: [Color] = [
+        Color.white.opacity(0.06),
+        Color(red: 0x0e / 255, green: 0x44 / 255, blue: 0x29 / 255),
+        Color(red: 0x00 / 255, green: 0x6d / 255, blue: 0x32 / 255),
+        Color(red: 0x26 / 255, green: 0xa6 / 255, blue: 0x41 / 255),
+        Color(red: 0x39 / 255, green: 0xd3 / 255, blue: 0x53 / 255),
+    ]
+
+    var body: some View {
+        ContributionGrid(level: { calendar.days[$0]?.level ?? 0 }, tooltip: { day in
+            let n = calendar.days[day]?.count ?? 0
+            return "\(ContributionGrid.dayLabel(day)): \(n == 0 ? "No" : n.formatted()) contribution\(n == 1 ? "" : "s")"
+        }, palette: Self.palette)
     }
 }
 
@@ -311,42 +333,85 @@ enum StatsFormat {
     }
 }
 
-/// Home-screen activity section: heatmap + summary tiles.
+/// Home-screen activity section: Claude heatmap, GitHub contributions, then summary tiles.
 struct ActivitySection: View {
     @EnvironmentObject var activity: ActivityService
+    @EnvironmentObject var github: GitHubService
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let s = activity.summary, !s.days.isEmpty {
+                chartLabel("Claude Code", detail: "\(s.totalMessages.formatted()) messages since \(s.firstSessionDate?.formatted(.dateTime.month(.abbreviated).year()) ?? "you started")")
                 ActivityHeatmap(summary: s)
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], alignment: .leading, spacing: 10) {
-                    tile("Sessions", s.totalSessions.formatted())
-                    tile("Messages", s.totalMessages.formatted())
-                    tile("Active days", "\(s.activeDays)")
-                    tile("Current streak", "\(s.currentStreak) day\(s.currentStreak == 1 ? "" : "s")")
-                    tile("Longest streak", "\(s.longestStreak) day\(s.longestStreak == 1 ? "" : "s")")
-                    if let best = s.mostActiveDay {
-                        tile("Most active day", best.date.formatted(.dateTime.month(.abbreviated).day()))
-                    }
-                    if let model = s.favoriteModel {
-                        tile("Favorite model", StatsFormat.modelName(model))
-                    }
-                    if s.totalTokens > 0 {
-                        tile("Tokens", StatsFormat.tokens(s.totalTokens))
-                    }
-                }
-                if let first = s.firstSessionDate {
-                    Text("Since \(first.formatted(.dateTime.month(.wide).day().year())) · from Claude Code's /stats data")
-                        .font(.system(size: 10.5)).foregroundStyle(.tertiary)
-                }
             } else if activity.loading {
                 Text("Loading activity…").font(.system(size: 12)).foregroundStyle(.tertiary)
             } else {
                 Text("No Claude Code activity found yet (~/.claude/stats-cache.json).")
                     .font(.system(size: 12)).foregroundStyle(.tertiary)
             }
+
+            githubChart
+                .padding(.top, 6)
+
+            if let s = activity.summary, !s.days.isEmpty {
+                stats(s).padding(.top, 6)
+            }
         }
-        .onAppear { activity.refresh() }
+        .onAppear {
+            activity.refresh()
+            github.refresh()
+        }
+    }
+
+    private func chartLabel(_ title: String, detail: String, url: URL? = nil) -> some View {
+        HStack(spacing: 6) {
+            Text(title).font(.system(size: 12, weight: .semibold))
+            Text(detail).font(.system(size: 11)).foregroundStyle(.secondary)
+            Spacer()
+            if let url {
+                Link(destination: url) {
+                    Image(systemName: "arrow.up.right.square").font(.system(size: 11))
+                }
+                .foregroundStyle(.secondary)
+                .help("Open on GitHub")
+            }
+        }
+    }
+
+    @ViewBuilder private var githubChart: some View {
+        if let cal = github.calendar {
+            chartLabel("GitHub", detail: "@\(cal.login) · \(cal.total.formatted()) contributions in the last year",
+                       url: URL(string: "https://github.com/\(cal.login)"))
+            GitHubHeatmap(calendar: cal)
+        } else if let error = github.error {
+            chartLabel("GitHub", detail: "")
+            Text(error).font(.system(size: 12)).foregroundStyle(.tertiary)
+        } else {
+            chartLabel("GitHub", detail: "loading contributions…")
+        }
+    }
+
+    @ViewBuilder private func stats(_ s: ActivitySummary) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], alignment: .leading, spacing: 10) {
+            tile("Sessions", s.totalSessions.formatted())
+            tile("Messages", s.totalMessages.formatted())
+            tile("Active days", "\(s.activeDays)")
+            tile("Current streak", "\(s.currentStreak) day\(s.currentStreak == 1 ? "" : "s")")
+            tile("Longest streak", "\(s.longestStreak) day\(s.longestStreak == 1 ? "" : "s")")
+            if let best = s.mostActiveDay {
+                tile("Most active day", best.date.formatted(.dateTime.month(.abbreviated).day()))
+            }
+            if let model = s.favoriteModel {
+                tile("Favorite model", StatsFormat.modelName(model))
+            }
+            if s.totalTokens > 0 {
+                tile("Tokens", StatsFormat.tokens(s.totalTokens))
+            }
+        }
+        if let first = s.firstSessionDate {
+            Text("Claude stats since \(first.formatted(.dateTime.month(.wide).day().year())) · from Claude Code's /stats data")
+                .font(.system(size: 10.5)).foregroundStyle(.tertiary)
+        }
     }
 
     private func tile(_ label: String, _ value: String) -> some View {

@@ -13,6 +13,7 @@ struct ADEApp: App {
                 .environmentObject(AppDelegate.store)
                 .environmentObject(AppDelegate.calendar)
                 .environmentObject(AppDelegate.activity)
+                .environmentObject(AppDelegate.github)
         }
         .commands { ADECommands(store: AppDelegate.store) }
     }
@@ -27,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     }()
 
     static let activity = ActivityService()
+    static let github = GitHubService()
     var store: AppStore { Self.store }
     private var window: NSWindow?
 
@@ -44,6 +46,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .environmentObject(Self.store)
             .environmentObject(Self.calendar)
             .environmentObject(Self.activity)
+            .environmentObject(Self.github)
             .frame(minWidth: 960, minHeight: 600)
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
