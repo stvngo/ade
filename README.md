@@ -32,9 +32,11 @@ system fonts throughout (SF Pro for UI, SF Mono for terminals).
 - Top bar shows branch, commits not yet merged into the main branch, ahead/behind and changed files.
 - Remove a worktree from its context menu (offers `--force` if it has uncommitted changes).
 
-**PDF & image viewer**
-- PDFs, PNG, JPG, GIF, SVG… open in a pane beside the terminal and **reload live** when rebuilt,
-  keeping your place.
+**PDF, image & video viewer**
+- PDFs, images (PNG, JPG, GIF, SVG…) and videos (MP4, MOV, M4V, with a native player) open in a pane
+  beside the terminal and **reload live** when rebuilt or re-rendered, keeping your place.
+- **Images Claude reads** in chat (its `Read` tool) open in the viewer automatically, marked ✦ on
+  the tab (toggle in Settings).
 - LaTeX / Marp / Typst projects open their newest PDF automatically.
 - Claude can show you things with `ade open plot.png` (it's told about this in its system prompt).
 - **Comment on a PDF**: select text → *Note ↩* → type → ↩. The passage is highlighted and the
@@ -50,6 +52,16 @@ system fonts throughout (SF Pro for UI, SF Mono for terminals).
 - **Swipe a to-do left** (or click ✦) to open *Start agent in…*: pick a project and ↩ starts an
   agent on that to-do in a new worktree (⌥↩ uses the main checkout). Type a new name to create a new
   project. The to-do moves to *In progress* with a live status chip.
+
+**Usage & activity**
+- **Plan usage** in the top-right corner: 5-hour session % with a bar and weekly %. Hover it for the
+  details: reset times, the current session's context use and API-equivalent cost. Home shows the
+  same card. The numbers come from the `rate_limits` data Claude Code gives status-line commands
+  (Pro/Max plans) and appear after Claude's first reply in an ADE session. If you have your own
+  status line configured, it keeps working.
+- **Activity graph** on Home: the contribution-style heatmap from Claude Code's `/stats`
+  (`~/.claude/stats-cache.json`, topped up from recent transcripts), with sessions, messages, active
+  days, streaks, most active day, favorite model and tokens. Hover a day for its counts.
 
 **Calendar**
 - Next event in the top bar, today's agenda on Home, and `ade calendar [days]` so agents can check
@@ -99,7 +111,7 @@ Every session has `ade` on its PATH (pre-approved in Claude's permissions), and 
 explains it:
 
 ```
-ade open <file>                          show a PDF/PNG/JPG in the viewer
+ade open <file>                          show a PDF, image or video in the viewer
 ade pdf.reply <thread-id> "<text>"       reply to a PDF comment thread
 ade title "<title>"                      rename this session
 ade worktree.create name=<slug> prompt="<task>" [focus=true]
@@ -136,6 +148,8 @@ Sources/ADE
   On Stop it reads the transcript's last assistant message for the summary.
 - **Sending text to Claude** uses bracketed paste followed by Return, so multi-line comments arrive as
   one prompt (and queue if Claude is busy).
+- **Usage** is forwarded by a status-line command (`ade statusline`) ADE adds via `--settings`; it
+  also runs your own configured status line, so your terminal footer is unchanged.
 - **State** lives in `~/Library/Application Support/ADE/state.json`.
 
 ## Development

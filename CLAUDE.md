@@ -4,8 +4,9 @@
 - Build the runnable app with `./scripts/bundle.sh` (`--run` to launch). EventKit, notifications and
   the `ade://` URL scheme only work from the bundled `build/ADE.app`.
 - `AppStore` (Models/) is the single source of truth and is persisted to
-  `~/Library/Application Support/ADE/state.json`. Add new persisted fields to `PersistedState` with
-  defaults so old state files still decode.
+  `~/Library/Application Support/ADE/state.json`. Synthesized `Codable` does NOT use default values
+  for missing keys, so new persisted fields must be optional or decoded with `decodeIfPresent`
+  (see `Settings.init(from:)`); otherwise existing users' state.json fails to load.
 - Terminals are owned by `TerminalManager`, not SwiftUI. `TerminalHost` only re-parents the NSView.
   Never recreate a terminal just to show it.
 - Subprocesses: always use `ShellEnvironment.run`/`runCapturing`. Don't read pipes to EOF, because
