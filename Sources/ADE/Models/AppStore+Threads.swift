@@ -4,7 +4,7 @@ import CoreGraphics
 /// PDF comment threads: the user highlights text in a PDF, writes a comment, and the
 /// comment is sent straight into a Claude session, which replies with `ade pdf.reply`.
 extension AppStore {
-    static let viewableExtensions: Set<String> = ["pdf", "png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp", "svg"]
+    static var viewableExtensions: Set<String> { FileKind.pdfExtensions.union(FileKind.imageExtensions).union(FileKind.videoExtensions) }
 
     func threads(for path: String) -> [PDFThread] {
         threads.filter { $0.filePath == path }.sorted { a, b in

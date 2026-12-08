@@ -1,4 +1,5 @@
 import AppKit
+import AVKit
 import SwiftUI
 
 /// Right-hand viewer: tabs of PDFs / images belonging to the current workspace.
@@ -11,10 +12,10 @@ struct FilePane: View {
             tabs
             if let file = workspace.selectedFile ?? workspace.openFiles.first {
                 Group {
-                    if (file as NSString).pathExtension.lowercased() == "pdf" {
-                        PDFReviewPane(path: file, workspaceId: workspace.id)
-                    } else {
-                        ImageViewer(path: file)
+                    switch FileKind(path: file) {
+                    case .pdf: PDFReviewPane(path: file, workspaceId: workspace.id)
+                    case .video: VideoViewer(path: file)
+                    default: ImageViewer(path: file)
                     }
                 }
                 .id(file)
@@ -31,6 +32,7 @@ struct FilePane: View {
                     ForEach(workspace.openFiles, id: \.self) { file in
                         FileTab(file: file, selected: file == (workspace.selectedFile ?? workspace.openFiles.first),
                                 color: store.color(for: workspace.projectId),
+                                claudeRead: store.filesClaudeRead.contains(file),
                                 onSelect: { store.updateWorkspace(workspace.id) { $0.selectedFile = file } },
                                 onClose: { store.closeFile(file, in: workspace.id) })
                     }
@@ -41,7 +43,7 @@ struct FilePane: View {
             }
             .buttonStyle(HoverButtonStyle(padding: 4))
             .foregroundStyle(.secondary)
-            .help("Open a PDF or image (⇧⌘E)")
+            .help("Open a PDF, image or video (⇧⌘E)")
             Button { store.toggleFilePane() } label: {
                 Image(systemName: "sidebar.right").font(.system(size: 11))
             }
@@ -58,14 +60,19 @@ private struct FileTab: View {
     let file: String
     let selected: Bool
     let color: Color
+    var claudeRead = false
     var onSelect: () -> Void
     var onClose: () -> Void
     @State private var hover = false
 
     var body: some View {
         HStack(spacing: 5) {
-            Image(systemName: (file as NSString).pathExtension.lowercased() == "pdf" ? "doc.richtext" : "photo")
+            Image(systemName: FileKind(path: file).symbol)
                 .font(.system(size: 10)).foregroundStyle(.secondary)
+            if claudeRead {
+                Image(systemName: "sparkle").font(.system(size: 8)).foregroundStyle(Theme.violet)
+                    .help("Opened because Claude read this image")
+            }
             Text(file.lastPathComponent)
                 .font(.system(size: 12, weight: selected ? .medium : .regular))
                 .foregroundStyle(selected ? .primary : .secondary)
@@ -193,7 +200,7 @@ struct FilePickerPanel: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 10) {
                     Image(systemName: "doc.richtext").foregroundStyle(.secondary)
-                    TextField("Open a PDF or image in \(store.selectedWorkspace.map { store.displayName(of: $0) } ?? "")…", text: $query)
+                    TextField("Open a PDF, image or video in \(store.selectedWorkspace.map { store.displayName(of: $0) } ?? "")…", text: $query)
                         .textFieldStyle(.plain)
                         .font(.system(size: 16))
                         .focused($focused)
@@ -205,7 +212,7 @@ struct FilePickerPanel: View {
                 VStack(spacing: 1) {
                     ForEach(Array(items.enumerated()), id: \.element) { idx, file in
                         HStack(spacing: 8) {
-                            Image(systemName: file.lowercased().hasSuffix(".pdf") ? "doc.richtext" : "photo")
+                            Image(systemName: FileKind(path: file).symbol)
                                 .font(.system(size: 11)).foregroundStyle(.secondary)
                             Text(file.lastPathComponent).font(.system(size: 13, weight: .medium))
                             Text(String((file as NSString).deletingLastPathComponent.dropFirst(root.count)).trimmingCharacters(in: CharacterSet(charactersIn: "/")))
@@ -219,7 +226,7 @@ struct FilePickerPanel: View {
                         .onHover { if $0 { selection = idx } }
                     }
                     if items.isEmpty {
-                        Text(loading ? "Searching…" : "No PDFs or images found")
+                        Text(loading ? "Searching…" : "No PDFs, images or videos found")
                             .font(.system(size: 12)).foregroundStyle(.tertiary).padding(10)
                     }
                 }
@@ -242,5 +249,54 @@ struct FilePickerPanel: View {
         guard !items.isEmpty, let ws = store.selectedWorkspace else { return }
         store.openFile(items[min(selection, items.count - 1)], in: ws.id)
         store.overlay = nil
+    }
+}
+
+/// Native video player (AVKit) for mp4 / mov / m4v. Reloads when the file is re-rendered,
+/// keeping the playback position.
+struct VideoViewer: NSViewRepresentable {
+    let path: String
+
+    final class Coordinator {
+        var modified: Date?
+        var timer: Timer?
+        deinit { timer?.invalidate() }
+    }
+
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.controlsStyle = .floating
+        view.showsFullScreenToggleButton = true
+        view.allowsPictureInPicturePlayback = true
+        view.videoGravity = .resizeAspect
+        let url = URL(fileURLWithPath: path)
+        view.player = AVPlayer(url: url)
+        context.coordinator.modified = Self.modificationDate(path)
+        context.coordinator.timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak view] _ in
+            guard let view, let m = Self.modificationDate(path), m != context.coordinator.modified,
+                  Date().timeIntervalSince(m) > 0.5 else { return }
+            context.coordinator.modified = m
+            let position = view.player?.currentTime() ?? .zero
+            let wasPlaying = (view.player?.rate ?? 0) > 0
+            let item = AVPlayerItem(url: url)
+            view.player?.replaceCurrentItem(with: item)
+            view.player?.seek(to: position)
+            if wasPlaying { view.player?.play() }
+        }
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {}
+
+    static func dismantleNSView(_ view: AVPlayerView, coordinator: Coordinator) {
+        coordinator.timer?.invalidate()
+        view.player?.pause()
+        view.player = nil
+    }
+
+    private static func modificationDate(_ path: String) -> Date? {
+        (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
     }
 }

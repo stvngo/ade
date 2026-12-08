@@ -22,6 +22,12 @@ final class AppStore: ObservableObject {
     }
     /// nil shows the Home screen.
     @Published var selectedSessionId: UUID?
+    /// Latest Claude plan usage (5-hour and weekly windows), from Claude Code's status-line data.
+    @Published var planUsage: PlanUsage?
+    /// Files opened in the viewer because Claude read them (shown with a sparkle on the tab).
+    @Published var filesClaudeRead: Set<String> = []
+    /// Whether the usage card is shown under the top bar (hovering the usage gauge).
+    @Published var usageCardVisible = false
     @Published var sidebarVisible = true
 
     // Transient UI state
@@ -396,7 +402,7 @@ final class AppStore: ObservableObject {
                 bridge.respond(msg.requestId, "ade: no such file: \(path)"); return
             }
             guard Self.viewableExtensions.contains((path as NSString).pathExtension.lowercased()) else {
-                bridge.respond(msg.requestId, "ade: the viewer shows PDF and image files (png, jpg, gif, svg…), not \(path.lastPathComponent)"); return
+                bridge.respond(msg.requestId, "ade: the viewer shows PDFs, images (png, jpg, gif, svg…) and videos (mp4, mov, m4v), not \(path.lastPathComponent)"); return
             }
             let wsId = session(sid)?.workspaceId ?? selectedWorkspace?.id
             if let wsId { openFile(path, in: wsId, focus: false) }
@@ -406,6 +412,10 @@ final class AppStore: ObservableObject {
             guard let sid, let title = msg.args.first, !title.isEmpty else { return }
             renameSession(sid, to: title)
             bridge.respond(msg.requestId, "Renamed session to “\(title)”.")
+
+        case "statusline":
+            guard let payload = msg.args.first else { return }
+            handleStatusLine(sid, payload: payload)
 
         case "worktree.create":
             let name = msg.args.first ?? ""
@@ -449,6 +459,18 @@ final class AppStore: ObservableObject {
         case "PostToolUse":
             if session(id)?.status == .needsInput { setStatus(id, .working) }
 
+        case "PreToolUse":
+            // Show images Claude reads with its Read tool beside the conversation.
+            guard settings.showImagesClaudeReads,
+                  (json["tool_name"] as? String) == "Read",
+                  let input = json["tool_input"] as? [String: Any],
+                  let path = input["file_path"] as? String,
+                  FileKind(path: path) == .image,
+                  FileManager.default.fileExists(atPath: path),
+                  let wsId = session(id)?.workspaceId else { return }
+            filesClaudeRead.insert(path)
+            openFile(path, in: wsId, focus: false)
+
         case "Notification":
             if let s = session(id), s.status == .working {
                 setStatus(id, .needsInput)
@@ -489,6 +511,37 @@ final class AppStore: ObservableObject {
                     Notifier.shared.notify(sessionId: id, title: "✓ \(s.title)",
                                            body: text.map { Transcript.oneLine($0, limit: 180) } ?? "Finished — ready for review")
                 }
+            }
+        }
+    }
+
+    // MARK: - Status line (plan usage, context, cost)
+
+    /// Claude Code sends status-line JSON after each response; see code.claude.com/docs/en/statusline.
+    private func handleStatusLine(_ id: UUID?, payload: String) {
+        guard let json = (try? JSONSerialization.jsonObject(with: Data(payload.utf8))) as? [String: Any] else { return }
+        func number(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue }
+
+        if let limits = json["rate_limits"] as? [String: Any] {
+            func window(_ key: String) -> UsageWindow? {
+                guard let w = limits[key] as? [String: Any], let pct = number(w["used_percentage"]),
+                      let reset = number(w["resets_at"]) else { return nil }
+                return UsageWindow(usedPercent: pct, resetsAt: Date(timeIntervalSince1970: reset))
+            }
+            let usage = PlanUsage(fiveHour: window("five_hour"), sevenDay: window("seven_day"))
+            if usage.fiveHour != nil || usage.sevenDay != nil,
+               usage.fiveHour != planUsage?.fiveHour || usage.sevenDay != planUsage?.sevenDay
+                || Date().timeIntervalSince(planUsage?.updatedAt ?? .distantPast) > 60 {
+                planUsage = usage
+            }
+        }
+        guard let id, session(id) != nil else { return }
+        let context = number((json["context_window"] as? [String: Any])?["used_percentage"])
+        let cost = number((json["cost"] as? [String: Any])?["total_cost_usd"])
+        if let s = session(id), (context != nil && s.contextPercent != context) || (cost != nil && s.costUSD != cost) {
+            updateSession(id) { s in
+                if let context { s.contextPercent = context }
+                if let cost { s.costUSD = cost }
             }
         }
     }
@@ -636,13 +689,14 @@ final class AppStore: ObservableObject {
         settings = state.settings
         selectedSessionId = sessions.contains { $0.id == state.selectedSessionId } ? state.selectedSessionId : nil
         sidebarVisible = state.sidebarVisible
+        planUsage = state.planUsage
     }
 
     func save() {
         let state = PersistedState(projects: projects, workspaces: workspaces, sessions: sessions,
                                    threads: threads, todoGroups: todoGroups, todos: todos,
                                    settings: settings, selectedSessionId: selectedSessionId,
-                                   sidebarVisible: sidebarVisible)
+                                   sidebarVisible: sidebarVisible, planUsage: planUsage)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .deferredToDate

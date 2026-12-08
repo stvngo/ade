@@ -124,7 +124,7 @@ enum ProjectScanner {
         var files: [(String, Date)] = []
         walk(root, maxDepth: 5) { path in
             let ext = (path as NSString).pathExtension.lowercased()
-            if ["pdf", "png", "jpg", "jpeg", "gif", "tiff", "heic", "webp", "svg"].contains(ext) {
+            if FileKind(path: path) != .other, !ext.isEmpty {
                 let date = (try? FileManager.default.attributesOfItem(atPath: path)[.modificationDate] as? Date) ?? .distantPast
                 files.append((path, date))
             }

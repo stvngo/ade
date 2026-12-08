@@ -19,6 +19,7 @@ struct MainView: View {
                 }
             }
             hoverCardLayer
+            usageCardLayer
             overlayLayer
         }
         .coordinateSpace(name: "main")
@@ -55,6 +56,23 @@ struct MainView: View {
             }
         } else {
             HomeView()
+        }
+    }
+
+    /// Plan-usage card under the top bar while the usage gauge is hovered.
+    @ViewBuilder private var usageCardLayer: some View {
+        if store.usageCardVisible && store.overlay == nil {
+            VStack {
+                HStack {
+                    Spacer()
+                    UsageHoverCard()
+                }
+                Spacer()
+            }
+            .padding(.top, 40)
+            .padding(.trailing, 12)
+            .allowsHitTesting(false)
+            .transition(.opacity)
         }
     }
 

@@ -12,6 +12,7 @@ struct ADEApp: App {
             SettingsView()
                 .environmentObject(AppDelegate.store)
                 .environmentObject(AppDelegate.calendar)
+                .environmentObject(AppDelegate.activity)
         }
         .commands { ADECommands(store: AppDelegate.store) }
     }
@@ -25,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         return c
     }()
 
+    static let activity = ActivityService()
     var store: AppStore { Self.store }
     private var window: NSWindow?
 
@@ -41,6 +43,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         let root = MainView()
             .environmentObject(Self.store)
             .environmentObject(Self.calendar)
+            .environmentObject(Self.activity)
             .frame(minWidth: 960, minHeight: 600)
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],

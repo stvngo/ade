@@ -59,6 +59,7 @@ final class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
         vars["ADE_OUTBOX"] = ADEPaths.outbox.path
         vars["ADE_CLI"] = ADEPaths.cli.path
         vars["PATH"] = ADEPaths.bin.path + ":" + (vars["PATH"] ?? "/usr/bin:/bin")
+        if let own = Self.userStatusLineCommand(projectPath: workspace.path) { vars["ADE_USER_STATUSLINE"] = own }
         let environment = vars.map { "\($0.key)=\($0.value)" }
 
         var executable = shellEnv.shell
@@ -147,6 +148,23 @@ final class TerminalManager: NSObject, LocalProcessTerminalViewDelegate {
     }
 
     // MARK: - Helpers
+
+    /// The status-line command the user configured for Claude Code (local > project > user settings),
+    /// so ADE's status-line hook can run it and the terminal footer looks the same as outside ADE.
+    static func userStatusLineCommand(projectPath: String) -> String? {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let files = ["\(projectPath)/.claude/settings.local.json", "\(projectPath)/.claude/settings.json",
+                     "\(home)/.claude/settings.json"]
+        for file in files {
+            guard let data = FileManager.default.contents(atPath: file),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let line = json["statusLine"] as? [String: Any],
+                  let command = line["command"] as? String, !command.isEmpty,
+                  !command.contains("ade' statusline") else { continue }
+            return command
+        }
+        return nil
+    }
 
     /// Minimal shell-like splitting that honours single and double quotes.
     static func splitArguments(_ s: String) -> [String] {

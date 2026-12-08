@@ -171,6 +171,7 @@ struct TopBar: View {
                 Text("Home").font(.system(size: 12, weight: .semibold))
             }
             Spacer()
+            UsageGauge()
             if let event = calendar.nextEvent {
                 Button { store.select(nil) } label: {
                     HStack(spacing: 5) {

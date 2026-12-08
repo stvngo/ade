@@ -82,10 +82,15 @@ final class Bridge {
                 "Stop": hook("Stop"),
                 "Notification": hook("Notification"),
                 "PostToolUse": [["matcher": "*", "hooks": [["type": "command", "command": "'\(cli)' hook PostToolUse"]]]],
+                // Lets ADE show images Claude reads (tool_input carries the path; no image bytes).
+                "PreToolUse": [["matcher": "Read", "hooks": [["type": "command", "command": "'\(cli)' hook PreToolUse"]]]],
             ],
             "permissions": [
                 "allow": ["Bash(ade:*)"]
             ],
+            // Claude Code passes plan usage (rate_limits), context and cost to status-line commands.
+            // `ade statusline` forwards that to ADE and then runs the user's own status line, if any.
+            "statusLine": ["type": "command", "command": "'\(cli)' statusline", "padding": 0],
         ]
         if let data = try? JSONSerialization.data(withJSONObject: settings, options: [.prettyPrinted, .sortedKeys]) {
             try? data.write(to: ADEPaths.claudeSettings)
@@ -95,8 +100,8 @@ final class Bridge {
     /// Appended to Claude's system prompt so it knows how to talk back to ADE.
     static let systemPrompt = """
     You are running inside ADE, an agentic development environment (a macOS app hosting several Claude Code \
-    terminals side by side, with a PDF/image viewer pane). The `ade` command (also at "$ADE_CLI") talks to the app:
-      ade open <path>                          Show a PDF/PNG/JPG beside the user (e.g. a compiled PDF or a plot you made).
+    terminals side by side, with a PDF/image/video viewer pane). The `ade` command (also at "$ADE_CLI") talks to the app:
+      ade open <path>                          Show a PDF, image or video (mp4/mov) beside the user (e.g. a compiled PDF, a plot or an animation you made).
       ade pdf.reply <thread-id> "<text>"       Reply in a PDF comment thread after handling it.
       ade title "<3-5 word title>"             Rename this session's tab.
       ade worktree.create name=<slug> prompt="<task>" [focus=false]
@@ -140,9 +145,22 @@ final class Bridge {
 
     case "$cmd" in
       hook)
-        payload="$(cat)"
+        if [ "$1" = "PostToolUse" ]; then
+          # Only the event matters; tool_response can be megabytes (e.g. image reads).
+          cat >/dev/null; payload='{}'
+        else
+          payload="$(cat)"
+        fi
         [ -z "$SID" ] && exit 0
         send hook "$1" "$payload"
+        exit 0 ;;
+      statusline)
+        payload="$(cat)"
+        [ -n "$SID" ] && send statusline "$payload"
+        # Keep the user's own status line working (ADE resolves it at launch).
+        if [ -n "$ADE_USER_STATUSLINE" ]; then
+          printf '%s' "$payload" | /bin/sh -c "$ADE_USER_STATUSLINE"
+        fi
         exit 0 ;;
       open|show)
         [ -z "$1" ] && { echo "usage: ade open <file>" >&2; exit 2; }
@@ -175,7 +193,7 @@ final class Bridge {
       help|-h|--help|*)
         cat <<'EOF'
     ade — control the ADE app from a Claude Code session
-      ade open <file>                        show a PDF/PNG/JPG in the viewer pane
+      ade open <file>                        show a PDF, image or video (mp4/mov) in the viewer pane
       ade pdf.reply <thread-id> "<text>"     reply to a PDF comment thread
       ade title "<title>"                    rename this session
       ade worktree.create name=<slug> prompt="<task>" [focus=true|false]

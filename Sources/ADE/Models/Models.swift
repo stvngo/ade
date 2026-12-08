@@ -78,6 +78,33 @@ struct Session: Codable, Identifiable, Hashable {
     var createdAt = Date()
     /// A prompt to hand to claude when the process starts.
     var initialPrompt: String?
+    /// Context window used, 0–100 (from Claude Code's status-line data).
+    var contextPercent: Double?
+    /// API-equivalent cost of this session in USD (from Claude Code's status-line data).
+    var costUSD: Double?
+}
+
+// MARK: - Plan usage
+
+/// One rate-limit window of a Claude plan (Pro / Max / …), as Claude Code reports it.
+struct UsageWindow: Codable, Hashable {
+    var usedPercent: Double
+    var resetsAt: Date
+}
+
+/// Latest plan usage seen in any ADE session. Usage is account-wide, so the newest reading wins.
+struct PlanUsage: Codable, Hashable {
+    var fiveHour: UsageWindow?
+    var sevenDay: UsageWindow?
+    var updatedAt = Date()
+
+    /// Drops windows whose reset time has passed (their percentage no longer applies).
+    var current: PlanUsage {
+        var u = self
+        if let w = u.fiveHour, w.resetsAt < Date() { u.fiveHour = nil }
+        if let w = u.sevenDay, w.resetsAt < Date() { u.sevenDay = nil }
+        return u
+    }
 }
 
 // MARK: - PDF comment threads
@@ -142,6 +169,8 @@ struct Settings: Codable, Hashable {
     var windowOpacity: Double = 0.90
     /// Open the newest PDF automatically for LaTeX / Marp projects.
     var autoOpenPDFs = true
+    /// Show images Claude reads (its Read tool) in the viewer pane.
+    var showImagesClaudeReads = true
 
     static var defaultRoots: [String] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -149,6 +178,21 @@ struct Settings: Codable, Hashable {
             .map { "\(home)/\($0)" }
             .filter { FileManager.default.fileExists(atPath: $0) }
         return candidates.isEmpty ? [home] : candidates
+    }
+}
+
+extension Settings {
+    /// Tolerant decoding: synthesized Codable ignores default values, so a settings field added
+    /// in a newer version would otherwise make an older state.json fail to load entirely.
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init()
+        workspaceRoots = try c.decodeIfPresent([String].self, forKey: .workspaceRoots) ?? workspaceRoots
+        claudeExtraArgs = try c.decodeIfPresent(String.self, forKey: .claudeExtraArgs) ?? claudeExtraArgs
+        terminalFontSize = try c.decodeIfPresent(Double.self, forKey: .terminalFontSize) ?? terminalFontSize
+        windowOpacity = try c.decodeIfPresent(Double.self, forKey: .windowOpacity) ?? windowOpacity
+        autoOpenPDFs = try c.decodeIfPresent(Bool.self, forKey: .autoOpenPDFs) ?? autoOpenPDFs
+        showImagesClaudeReads = try c.decodeIfPresent(Bool.self, forKey: .showImagesClaudeReads) ?? showImagesClaudeReads
     }
 }
 
@@ -164,6 +208,7 @@ struct PersistedState: Codable {
     var settings = Settings()
     var selectedSessionId: UUID?
     var sidebarVisible = true
+    var planUsage: PlanUsage?
 
     static let defaultGroups: [TodoGroup] = [
         TodoGroup(id: TodoGroup.todayId, name: "Today", emoji: "⭐️"),
@@ -172,6 +217,32 @@ struct PersistedState: Codable {
 }
 
 // MARK: - Helpers
+
+/// What the viewer pane does with a file.
+enum FileKind: Equatable {
+    case pdf, image, video, other
+
+    static let pdfExtensions: Set<String> = ["pdf"]
+    static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp", "svg"]
+    static let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
+
+    init(path: String) {
+        let ext = (path as NSString).pathExtension.lowercased()
+        if Self.pdfExtensions.contains(ext) { self = .pdf }
+        else if Self.imageExtensions.contains(ext) { self = .image }
+        else if Self.videoExtensions.contains(ext) { self = .video }
+        else { self = .other }
+    }
+
+    var symbol: String {
+        switch self {
+        case .pdf: return "doc.richtext"
+        case .image: return "photo"
+        case .video: return "play.rectangle"
+        case .other: return "doc"
+        }
+    }
+}
 
 extension String {
     /// `~/foo/bar` style path for display.

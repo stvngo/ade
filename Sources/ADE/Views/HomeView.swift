@@ -9,6 +9,10 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 header
+                VStack(alignment: .leading, spacing: 10) {
+                    sectionTitle("Activity", "square.grid.3x3.fill")
+                    ActivitySection()
+                }
                 HStack(alignment: .top, spacing: 28) {
                     VStack(alignment: .leading, spacing: 28) {
                         reviewSection
@@ -16,6 +20,7 @@ struct HomeView: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(alignment: .leading, spacing: 28) {
+                        usageSection
                         agendaSection
                         shortcutsSection
                     }
@@ -133,6 +138,15 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                 }
             }
+        }
+    }
+
+    private var usageSection: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("Usage", "gauge.with.dots.needle.33percent")
+            UsageCard(showsSession: false)
+                .padding(14)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Color.white.opacity(0.045)))
         }
     }
 

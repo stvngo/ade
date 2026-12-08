@@ -20,6 +20,7 @@ struct SettingsView: View {
                         }
                 }
                 Toggle("Open the newest PDF automatically for LaTeX / Marp projects", isOn: $store.settings.autoOpenPDFs)
+                Toggle("Show images Claude reads in the viewer", isOn: $store.settings.showImagesClaudeReads)
             }
             Section("Claude") {
                 TextField("Extra arguments", text: $store.settings.claudeExtraArgs,
