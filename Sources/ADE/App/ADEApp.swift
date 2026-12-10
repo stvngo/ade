@@ -130,6 +130,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     /// Confirm before quitting while agents are running; sessions are restored on next launch.
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        let unsaved = store.editors.dirtyPaths
+        if !unsaved.isEmpty {
+            let alert = NSAlert()
+            alert.messageText = "Save changes to \(unsaved.count == 1 ? "“\(unsaved[0].lastPathComponent)”" : "\(unsaved.count) files")?"
+            alert.informativeText = unsaved.map(\.lastPathComponent).joined(separator: ", ")
+            alert.addButton(withTitle: "Save")
+            alert.addButton(withTitle: "Don't Save")
+            alert.addButton(withTitle: "Cancel")
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: NotificationCenter.default.post(name: .adeSaveEditors, object: nil)
+            case .alertSecondButtonReturn: break
+            default: return .terminateCancel
+            }
+        }
         let running = store.terminals.runningCount
         if running > 0 {
             let busy = store.sessions.filter { $0.status.isBusy || $0.status == .needsInput }.count
@@ -171,6 +185,8 @@ struct ADECommands: Commands {
                 .keyboardShortcut("e", modifiers: [.command, .shift])
         }
         CommandGroup(replacing: .saveItem) {
+            Button("Save File") { store.editors.saveFocused() }
+                .keyboardShortcut("s")
             Button("Close Session") {
                 if let s = store.selectedSession { Dialogs.confirmCloseSession(s, store: store) }
             }

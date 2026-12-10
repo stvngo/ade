@@ -101,7 +101,7 @@ final class Bridge {
     static let systemPrompt = """
     You are running inside ADE, an agentic development environment (a macOS app hosting several Claude Code \
     terminals side by side, with a PDF/image/video viewer pane). The `ade` command (also at "$ADE_CLI") talks to the app:
-      ade open <path>                          Show a PDF, image or video (mp4/mov) beside the user (e.g. a compiled PDF, a plot or an animation you made).
+      ade open <path>[:line]                   Show a PDF, image, video (mp4/mov) or source file (.tex/.md/.bib, optionally at a line) beside the user.
       ade pdf.reply <thread-id> "<text>"       Reply in a PDF comment thread after handling it.
       ade build [file.pdf]                     Rebuild a PDF with ADE's build (Makefile / latexmk / Marp / Typst) and print errors.
       ade title "<3-5 word title>"             Rename this session's tab.

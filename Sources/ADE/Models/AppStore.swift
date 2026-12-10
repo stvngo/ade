@@ -26,6 +26,12 @@ final class AppStore: ObservableObject {
     @Published var planUsage: PlanUsage?
     /// Files opened in the viewer because Claude read them (shown with a sparkle on the tab).
     @Published var filesClaudeRead: Set<String> = []
+    /// Files with unsaved edits in ADE's editor.
+    @Published var dirtyFiles: Set<String> = []
+    /// Latest "show this line" request for an editor tab.
+    @Published var editorJump: EditorJump?
+    /// Open editors (kept while their tab is open).
+    let editors = EditorRegistry()
     /// Marks drawn on images in the viewer, keyed by file path (kept while ADE runs).
     @Published var imageAnnotations: [String: [AnnotationStroke]] = [:]
     /// Whether the usage card is shown under the top bar (hovering the usage gauge).
@@ -406,16 +412,26 @@ final class AppStore: ObservableObject {
             handleHook(sid, event: msg.args[0], payload: msg.args.count > 1 ? msg.args[1] : "{}")
 
         case "open":
-            guard let path = msg.args.first else { return }
+            guard var path = msg.args.first else { return }
+            // `ade open file.tex:42` opens the editor at a line.
+            var line: Int?
+            if !FileManager.default.fileExists(atPath: path), let colon = path.lastIndex(of: ":"),
+               let n = Int(path[path.index(after: colon)...]) {
+                line = n
+                path = String(path[..<colon])
+            }
             guard FileManager.default.fileExists(atPath: path) else {
                 bridge.respond(msg.requestId, "ade: no such file: \(path)"); return
             }
             guard Self.viewableExtensions.contains((path as NSString).pathExtension.lowercased()) else {
-                bridge.respond(msg.requestId, "ade: the viewer shows PDFs, images (png, jpg, gif, svg…) and videos (mp4, mov, m4v), not \(path.lastPathComponent)"); return
+                bridge.respond(msg.requestId, "ade: the viewer shows PDFs, images (png, jpg, gif, svg…), videos (mp4, mov, m4v) and source files (tex, md, bib, typ, txt), not \(path.lastPathComponent)"); return
             }
             let wsId = session(sid)?.workspaceId ?? selectedWorkspace?.id
-            if let wsId { openFile(path, in: wsId, focus: false) }
-            bridge.respond(msg.requestId, "Opened \(path.lastPathComponent) beside the user in ADE.")
+            if let wsId {
+                if FileKind(path: path) == .text { openSource(path, line: line, wsId: wsId) }
+                else { openFile(path, in: wsId, focus: false) }
+            }
+            bridge.respond(msg.requestId, "Opened \(path.lastPathComponent)\(line.map { " at line \($0)" } ?? "") beside the user in ADE.")
 
         case "title":
             guard let sid, let title = msg.args.first, !title.isEmpty else { return }
@@ -640,8 +656,24 @@ final class AppStore: ObservableObject {
         }
     }
 
+    /// Opens a source file in ADE's editor at a line. If a PDF was showing, it stays open
+    /// side by side (source left, PDF right).
+    func openSource(_ file: String, line: Int?, wsId: UUID) {
+        let previous = workspace(wsId)?.selectedFile
+        openFile(file, in: wsId)
+        if let previous, previous != file, FileKind(path: previous) == .pdf {
+            updateWorkspace(wsId) { $0.splitFile = previous }
+        }
+        if let line { editorJump = EditorJump(path: file, line: line) }
+    }
+
     func closeFile(_ path: String, in wsId: UUID) {
+        if !workspaces.contains(where: { $0.id != wsId && $0.openFiles.contains(path) }) {
+            editors.close(path)
+            dirtyFiles.remove(path)
+        }
         updateWorkspace(wsId) { ws in
+            if ws.splitFile == path { ws.splitFile = nil }
             let idx = ws.openFiles.firstIndex(of: path) ?? 0
             ws.openFiles.removeAll { $0 == path }
             if ws.selectedFile == path {

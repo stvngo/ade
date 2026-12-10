@@ -7,22 +7,78 @@ struct FilePane: View {
     @EnvironmentObject var store: AppStore
     let workspace: Workspace
 
+    private var selected: String? { workspace.selectedFile ?? workspace.openFiles.first }
+
+    /// The second file shown side by side, if any.
+    private var split: String? {
+        guard let s = workspace.splitFile, s != selected, workspace.openFiles.contains(s) else { return nil }
+        return s
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             tabs
-            if let file = workspace.selectedFile ?? workspace.openFiles.first {
-                Group {
-                    switch FileKind(path: file) {
-                    case .pdf: PDFReviewPane(path: file, workspaceId: workspace.id)
-                    case .video: VideoViewer(path: file)
-                    default: ImageViewer(path: file, workspaceId: workspace.id)
+            if let file = selected {
+                if let other = split {
+                    HSplitView {
+                        content(file).frame(minWidth: 260, maxWidth: .infinity)
+                        content(other).frame(minWidth: 260, maxWidth: .infinity)
                     }
+                    .padding([.trailing, .bottom], 8)
+                } else {
+                    content(file).padding([.trailing, .bottom], 8)
                 }
-                .id(file)
-                .clipShape(RoundedRectangle(cornerRadius: 8))
-                .padding([.trailing, .bottom], 8)
             }
         }
+    }
+
+    private func content(_ file: String) -> some View {
+        Group {
+            switch FileKind(path: file) {
+            case .pdf: PDFReviewPane(path: file, workspaceId: workspace.id)
+            case .video: VideoViewer(path: file)
+            case .text: TextFilePane(path: file, workspaceId: workspace.id)
+            default: ImageViewer(path: file, workspaceId: workspace.id)
+            }
+        }
+        .id(file)
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+    }
+
+    private func select(_ file: String) {
+        store.updateWorkspace(workspace.id) { ws in
+            // Clicking the split-side tab swaps the two sides.
+            if ws.splitFile == file { ws.splitFile = ws.selectedFile }
+            ws.selectedFile = file
+        }
+    }
+
+    /// Splits with the most useful other tab (a PDF next to source, else the next tab).
+    private func toggleSplit() {
+        store.updateWorkspace(workspace.id) { ws in
+            if split != nil { ws.splitFile = nil; return }
+            let others = ws.openFiles.filter { $0 != selected }
+            let isText = selected.map { FileKind(path: $0) == .text } ?? false
+            ws.splitFile = (isText ? others.first { FileKind(path: $0) == .pdf } : others.first { FileKind(path: $0) == .text })
+                ?? others.first
+        }
+    }
+
+    private func close(_ file: String) {
+        if store.dirtyFiles.contains(file) {
+            let alert = NSAlert()
+            alert.messageText = "Save changes to “\(file.lastPathComponent)”?"
+            alert.informativeText = "Your changes will be lost if you don't save them."
+            alert.addButton(withTitle: "Save")
+            alert.addButton(withTitle: "Don't Save")
+            alert.addButton(withTitle: "Cancel")
+            switch alert.runModal() {
+            case .alertFirstButtonReturn: store.editors.save(file)
+            case .alertSecondButtonReturn: break
+            default: return
+            }
+        }
+        store.closeFile(file, in: workspace.id)
     }
 
     private var tabs: some View {
@@ -30,20 +86,30 @@ struct FilePane: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
                     ForEach(workspace.openFiles, id: \.self) { file in
-                        FileTab(file: file, selected: file == (workspace.selectedFile ?? workspace.openFiles.first),
+                        FileTab(file: file, selected: file == selected,
                                 color: store.color(for: workspace.projectId),
                                 claudeRead: store.filesClaudeRead.contains(file),
-                                onSelect: { store.updateWorkspace(workspace.id) { $0.selectedFile = file } },
-                                onClose: { store.closeFile(file, in: workspace.id) })
+                                inSplit: file == split,
+                                dirty: store.dirtyFiles.contains(file),
+                                onSelect: { select(file) },
+                                onClose: { close(file) })
                     }
                 }
+            }
+            if workspace.openFiles.count > 1 {
+                Button { toggleSplit() } label: {
+                    Image(systemName: split == nil ? "rectangle.split.2x1" : "rectangle.split.2x1.fill").font(.system(size: 11))
+                }
+                .buttonStyle(HoverButtonStyle(padding: 4))
+                .foregroundStyle(split == nil ? Color.secondary : Theme.violet)
+                .help(split == nil ? "Show two files side by side" : "Close the split")
             }
             Button { store.overlay = .filePicker } label: {
                 Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
             }
             .buttonStyle(HoverButtonStyle(padding: 4))
             .foregroundStyle(.secondary)
-            .help("Open a PDF, image or video (⇧⌘E)")
+            .help("Open a PDF, image, video or source file (⇧⌘E)")
             Button { store.toggleFilePane() } label: {
                 Image(systemName: "sidebar.right").font(.system(size: 11))
             }
@@ -61,6 +127,8 @@ private struct FileTab: View {
     let selected: Bool
     let color: Color
     var claudeRead = false
+    var inSplit = false
+    var dirty = false
     var onSelect: () -> Void
     var onClose: () -> Void
     @State private var hover = false
@@ -78,16 +146,23 @@ private struct FileTab: View {
                 .foregroundStyle(selected ? .primary : .secondary)
                 .lineLimit(1)
             Button(action: onClose) {
-                Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                // Unsaved edits show a dot, which turns into ✕ on hover (like most editors).
+                if dirty && !hover {
+                    Circle().fill(Theme.orange).frame(width: 7, height: 7)
+                } else {
+                    Image(systemName: "xmark").font(.system(size: 8, weight: .bold))
+                }
             }
             .buttonStyle(.plain)
             .foregroundStyle(.secondary)
-            .opacity(hover || selected ? 1 : 0)
+            .frame(width: 10)
+            .opacity(hover || selected || dirty ? 1 : 0)
         }
         .padding(.horizontal, 8)
         .frame(height: 28)
         .overlay(alignment: .bottom) {
             if selected { Capsule().fill(color).frame(height: 2).padding(.horizontal, 6) }
+            else if inSplit { Capsule().fill(color.opacity(0.4)).frame(height: 2).padding(.horizontal, 6) }
         }
         .contentShape(Rectangle())
         .onTapGesture(perform: onSelect)

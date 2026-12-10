@@ -47,11 +47,17 @@ system fonts throughout (SF Pro for UI, SF Mono for terminals).
 - **Build loop** for LaTeX, Marp and Typst: ▶ Build on the PDF (⌘B) runs the nearest Makefile, otherwise
   `latexmk`/`pdflatex` on the matching `.tex` (or Marp / Typst), and shows ✓ with the time or the error
   count. **Auto** rebuilds whenever source files change. Errors are listed at the bottom of the PDF;
-  click one to see the source around that line, open it in your editor (Cursor, VS Code, Zed,
-  Sublime) or hit **Fix with Claude**. The command can be overridden per PDF, and Claude can run
+  click one to see the source around that line and open it in ADE's editor, or hit **Fix with Claude**. The command can be overridden per PDF, and Claude can run
   `ade build` to rebuild and get the errors back.
 - **⌘-click in a PDF** jumps to that spot in the source (SyncTeX when available, otherwise by matching
-  the line's text): a peek of the surrounding code with *Open in Editor* and *Comment…*.
+  the line's text): a peek of the surrounding code with *Open in ADE* and *Comment…*.
+- **Built-in editor** for `.tex`, `.bib`, `.sty`, `.cls`, `.md`, `.typ` and `.txt`: line numbers,
+  LaTeX/Markdown highlighting, undo, ⌘F find, ⌘S save, soft wrap, and smart quotes/autocorrect off.
+  Opening source from a PDF jumps to and flashes the line and shows it **side by side** with the PDF
+  (the split button in the viewer tab bar toggles any two tabs). When Claude edits the file the editor
+  reloads in place; if you have unsaved edits it asks *Reload from Disk* or *Keep Mine* instead.
+  Building saves first, and closing or quitting with unsaved changes asks. `ade open file.tex:42`
+  lets Claude show you a line.
 - **Comment on a PDF**: select text → *Note ↩* → type → ↩. The passage is highlighted and the
   comment is sent into the workspace's Claude session with the thread id, page, quoted text and source
   location (SyncTeX if available, otherwise found by searching your `.tex` / `.md` sources).
@@ -122,6 +128,7 @@ there, like any terminal app) and, when you connect it, your calendars.
 | ⇧⌘R | Next finished session |
 | ⇧⌘E | Open a PDF or image in the viewer |
 | ⌘B | Build the PDF in the viewer |
+| ⌘S | Save the file in ADE's editor |
 | ⇧⌘V | Toggle the viewer |
 | ⌘\\ | Toggle sidebar |
 | ⌘0 | Home |
@@ -134,7 +141,7 @@ Every session has `ade` on its PATH (pre-approved in Claude's permissions), and 
 explains it:
 
 ```
-ade open <file>                          show a PDF, image or video in the viewer
+ade open <file>[:line]                   show a PDF, image, video or source file (at a line)
 ade pdf.reply <thread-id> "<text>"       reply to a PDF comment thread
 ade build [file.pdf]                     rebuild a PDF and print errors
 ade title "<title>"                      rename this session

@@ -184,7 +184,9 @@ struct BuildIssuesPanel: View {
                 Spacer(minLength: 0)
             }
             if expanded == issue.id, let file = issue.file, let line = issue.line {
-                SourceSnippet(file: file, line: line)
+                SourceSnippet(file: file, line: line, onOpen: {
+                    store.openSource(file, line: line, wsId: workspaceId)
+                })
             }
         }
         .padding(.horizontal, 8).padding(.vertical, 6)
@@ -198,6 +200,8 @@ struct BuildIssuesPanel: View {
 struct SourceSnippet: View {
     let file: String
     let line: Int
+    /// Opens the file at this line in ADE's editor.
+    var onOpen: () -> Void
     var onComment: (() -> Void)? = nil
 
     var body: some View {
@@ -210,7 +214,9 @@ struct SourceSnippet: View {
                 if let onComment {
                     Button("Comment…", action: onComment).controlSize(.small)
                 }
-                Button("Open in Editor") { DocumentBuild.openInEditor(file: file, line: line) }
+                Button("Open in ADE", action: onOpen)
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.violet)
                     .controlSize(.small)
             }
             if lines.isEmpty {

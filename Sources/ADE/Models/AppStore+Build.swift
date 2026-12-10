@@ -12,6 +12,8 @@ extension AppStore {
 
     func buildPDF(_ pdf: String, wsId: UUID) {
         guard let root = buildRoot(for: pdf, wsId: wsId) else { return }
+        // Build what's on screen: save edits in ADE's editor first.
+        NotificationCenter.default.post(name: .adeSaveEditors, object: nil)
         builds.build(pdf: pdf, root: root)
     }
 

@@ -24,6 +24,8 @@ struct Workspace: Codable, Identifiable, Hashable {
     /// Files open in the viewer pane (absolute paths).
     var openFiles: [String] = []
     var selectedFile: String?
+    /// A second file shown side by side with the selected one (e.g. the PDF next to its .tex).
+    var splitFile: String?
     var filePaneVisible = true
     /// The session shown in the main pane for this workspace.
     var activeSessionId: UUID?
@@ -254,17 +256,20 @@ struct PersistedState: Codable {
 
 /// What the viewer pane does with a file.
 enum FileKind: Equatable {
-    case pdf, image, video, other
+    case pdf, image, video, text, other
 
     static let pdfExtensions: Set<String> = ["pdf"]
     static let imageExtensions: Set<String> = ["png", "jpg", "jpeg", "gif", "tiff", "tif", "heic", "webp", "bmp", "svg"]
     static let videoExtensions: Set<String> = ["mp4", "mov", "m4v"]
+    /// Source files ADE's editor opens (LaTeX, Markdown/Marp, Typst, plain text).
+    static let textExtensions: Set<String> = ["tex", "bib", "sty", "cls", "bst", "ltx", "md", "markdown", "typ", "txt"]
 
     init(path: String) {
         let ext = (path as NSString).pathExtension.lowercased()
         if Self.pdfExtensions.contains(ext) { self = .pdf }
         else if Self.imageExtensions.contains(ext) { self = .image }
         else if Self.videoExtensions.contains(ext) { self = .video }
+        else if Self.textExtensions.contains(ext) { self = .text }
         else { self = .other }
     }
 
@@ -273,6 +278,7 @@ enum FileKind: Equatable {
         case .pdf: return "doc.richtext"
         case .image: return "photo"
         case .video: return "play.rectangle"
+        case .text: return "chevron.left.forwardslash.chevron.right"
         case .other: return "doc"
         }
     }

@@ -302,7 +302,11 @@ final class PDFReviewController: NSView, NSPopoverDelegate {
                 }
                 let rel = String(location[..<colon])
                 let file = rel.hasPrefix("/") ? rel : "\(root)/\(rel)"
-                let peek = SourceSnippet(file: file, line: line, onComment: { [weak self] in
+                let wsId = self.workspaceId
+                let peek = SourceSnippet(file: file, line: line, onOpen: { [weak self] in
+                    self?.popover?.close()
+                    store.openSource(file, line: line, wsId: wsId)
+                }, onComment: { [weak self] in
                     guard let self else { return }
                     self.popover?.close()
                     if let lineSelection { self.pdfView.setCurrentSelection(lineSelection, animate: false) }
