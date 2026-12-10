@@ -232,6 +232,7 @@ figcaption {
 .figure-row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin: 26px 0 30px; }
 .figure-row figure { margin: 0; }
 .figure-row.status-row { grid-template-columns: 0.42fr 1fr; align-items: start; }
+.figure-row.home-row { grid-template-columns: 1.55fr 1fr; align-items: start; }
 
 /* ---------- Cards, tables, callouts ---------- */
 
@@ -351,5 +352,5 @@ footer.page-footer {
   }
   main { margin-left: 0; padding: 64px 16px 80px; }
   .hero h1 { font-size: 34px; }
-  .figure-row, .figure-row.status-row { grid-template-columns: 1fr; }
+  .figure-row, .figure-row.status-row, .figure-row.home-row { grid-template-columns: 1fr; }
 }
