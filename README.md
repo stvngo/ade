@@ -35,6 +35,11 @@ system fonts throughout (SF Pro for UI, SF Mono for terminals).
 **PDF, image & video viewer**
 - PDFs, images (PNG, JPG, GIF, SVG…) and videos (MP4, MOV, M4V, with a native player) open in a pane
   beside the terminal and **reload live** when rebuilt or re-rendered, keeping your place.
+- **Draw on images** (✎ Draw in the image toolbar): pen, highlighter, arrow, box and circle in
+  eight colours and three widths, with undo/clear. Works on any image in the viewer, whether from
+  your repo, a plot Claude made or an image Claude read. **Send to Claude** saves the marked-up copy
+  to `.ade/annotations/` (hidden from `git status`) and pastes it into the workspace's Claude
+  session with your optional note.
 - **Images Claude reads** in chat (its `Read` tool) open in the viewer automatically, marked ✦ on
   the tab (toggle in Settings).
 - LaTeX / Marp / Typst projects open their newest PDF automatically.

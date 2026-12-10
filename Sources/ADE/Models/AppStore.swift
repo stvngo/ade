@@ -26,6 +26,8 @@ final class AppStore: ObservableObject {
     @Published var planUsage: PlanUsage?
     /// Files opened in the viewer because Claude read them (shown with a sparkle on the tab).
     @Published var filesClaudeRead: Set<String> = []
+    /// Marks drawn on images in the viewer, keyed by file path (kept while ADE runs).
+    @Published var imageAnnotations: [String: [AnnotationStroke]] = [:]
     /// Whether the usage card is shown under the top bar (hovering the usage gauge).
     @Published var usageCardVisible = false
     @Published var sidebarVisible = true

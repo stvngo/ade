@@ -74,7 +74,7 @@ enum Git {
         try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
         let path = "\(dir)/\(name)"
         let branch = "worktree-\(name)"
-        excludeWorktreeDir(top)
+        excludeLocally(".claude/worktrees/", in: top)
 
         // A repo with no commits can't have worktrees — make an initial one.
         if !run(["rev-parse", "--verify", "HEAD"], in: top).ok {
@@ -97,16 +97,17 @@ enum Git {
         guard r.ok else { throw GitError.failed(r.output) }
     }
 
-    /// Keep worktrees out of the main checkout's `git status` without touching tracked files.
-    private static func excludeWorktreeDir(_ top: String) {
+    /// Keeps a path pattern out of `git status` via .git/info/exclude, without touching tracked files.
+    static func excludeLocally(_ pattern: String, in path: String) {
+        guard let top = topLevel(path) else { return }
         let gitDir = run(["rev-parse", "--git-common-dir"], in: top).output
         guard !gitDir.isEmpty else { return }
         let base = gitDir.hasPrefix("/") ? gitDir : "\(top)/\(gitDir)"
         let exclude = "\(base)/info/exclude"
         let existing = (try? String(contentsOfFile: exclude, encoding: .utf8)) ?? ""
-        guard !existing.contains(".claude/worktrees/") else { return }
+        guard !existing.split(separator: "\n").contains(Substring(pattern)) else { return }
         try? FileManager.default.createDirectory(atPath: "\(base)/info", withIntermediateDirectories: true)
-        let text = existing + (existing.hasSuffix("\n") || existing.isEmpty ? "" : "\n") + ".claude/worktrees/\n"
+        let text = existing + (existing.hasSuffix("\n") || existing.isEmpty ? "" : "\n") + pattern + "\n"
         try? text.write(toFile: exclude, atomically: true, encoding: .utf8)
     }
 

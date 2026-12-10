@@ -15,7 +15,7 @@ struct FilePane: View {
                     switch FileKind(path: file) {
                     case .pdf: PDFReviewPane(path: file, workspaceId: workspace.id)
                     case .video: VideoViewer(path: file)
-                    default: ImageViewer(path: file)
+                    default: ImageViewer(path: file, workspaceId: workspace.id)
                     }
                 }
                 .id(file)
@@ -102,13 +102,24 @@ private struct FileTab: View {
 }
 
 /// Zoomable image viewer that reloads when the file changes (e.g. a plot being regenerated).
+/// "Draw" lets you mark the image up and send the annotated copy to Claude.
 struct ImageViewer: View {
+    @EnvironmentObject var store: AppStore
     let path: String
+    let workspaceId: UUID
     @State private var image: NSImage?
     @State private var modified: Date?
     @State private var zoom: CGFloat = 1
     @State private var fit = true
+    // Annotation
+    @State private var drawing = false
+    @State private var tool: AnnotationTool = .pen
+    @State private var color = AnnotationColor.presets[0]
+    @State private var width: CGFloat = AnnotationToolbar.widths[1].0
+    @State private var toast: String?
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    private var strokes: [AnnotationStroke] { store.imageAnnotations[path] ?? [] }
 
     var body: some View {
         GeometryReader { geo in
@@ -121,13 +132,43 @@ struct ImageViewer: View {
                             .resizable()
                             .interpolation(.high)
                             .frame(width: size.width, height: size.height)
+                            .overlay {
+                                AnnotationCanvas(strokes: strokes, active: drawing, tool: tool, color: color, width: width) { stroke in
+                                    store.imageAnnotations[path, default: []].append(stroke)
+                                }
+                            }
                             .frame(minWidth: geo.size.width, minHeight: geo.size.height)
                     }
                     .gesture(MagnifyGesture().onChanged { v in
                         if fit { zoom = size.width / max(image.size.width, 1); fit = false }
                         zoom = min(8, max(0.1, zoom * v.magnification))
                     })
-                    toolbar(image)
+                    VStack(alignment: .trailing, spacing: 8) {
+                        toolbar(image)
+                        if drawing {
+                            AnnotationToolbar(tool: $tool, color: $color, width: $width, canUndo: !strokes.isEmpty,
+                                              onUndo: { _ = store.imageAnnotations[path]?.popLast() },
+                                              onClear: { store.imageAnnotations[path] = [] },
+                                              onDone: { drawing = false })
+                        }
+                    }
+                    .padding(10)
+                    if drawing || !strokes.isEmpty {
+                        VStack {
+                            Spacer()
+                            if let toast {
+                                Text(toast)
+                                    .font(.system(size: 12, weight: .medium))
+                                    .padding(.horizontal, 12).padding(.vertical, 7)
+                                    .background(Capsule().fill(Color(white: 0.12).opacity(0.94)))
+                                    .transition(.opacity)
+                            }
+                            AnnotationSendBar(markCount: strokes.count, sessionTitle: targetTitle) { note in
+                                send(image, note: note)
+                            }
+                        }
+                        .padding(12)
+                    }
                 } else {
                     Text("Can't display \(path.lastPathComponent)").foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -138,6 +179,31 @@ struct ImageViewer: View {
         .onReceive(tick) { _ in
             let m = (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date
             if m != modified { load() }
+        }
+        .onExitCommand { drawing = false }
+    }
+
+    /// Title of the session the annotated image would go to (the one on screen in this workspace).
+    private var targetTitle: String? {
+        guard let s = store.selectedSession, s.workspaceId == workspaceId, s.kind == .claude else { return nil }
+        return s.title.count > 24 ? String(s.title.prefix(24)) + "…" : s.title
+    }
+
+    private func send(_ image: NSImage, note: String) {
+        switch store.sendAnnotatedImage(path: path, image: image, wsId: workspaceId, note: note) {
+        case .success(let session):
+            store.imageAnnotations[path] = []
+            drawing = false
+            flash("Sent to \(session.title)")
+        case .failure(let error):
+            flash(error.message)
+        }
+    }
+
+    private func flash(_ text: String) {
+        withAnimation(.easeOut(duration: 0.15)) { toast = text }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) {
+            withAnimation(.easeOut(duration: 0.3)) { if toast == text { toast = nil } }
         }
     }
 
@@ -151,7 +217,9 @@ struct ImageViewer: View {
     private func displaySize(_ s: CGSize, in container: CGSize) -> CGSize {
         guard s.width > 0, s.height > 0 else { return s }
         if fit {
-            let scale = min((container.width - 24) / s.width, (container.height - 24) / s.height, 1)
+            // Leave room for the send bar while annotating.
+            let reserved: CGFloat = (drawing || !strokes.isEmpty) ? 70 : 24
+            let scale = min((container.width - 24) / s.width, (container.height - reserved) / s.height, 1)
             return CGSize(width: s.width * scale, height: s.height * scale)
         }
         return CGSize(width: s.width * zoom, height: s.height * zoom)
@@ -165,13 +233,22 @@ struct ImageViewer: View {
             Button { fit = false; zoom = 1 } label: { Text("1:1").font(.system(size: 10.5, weight: .medium)) }
             Button { fit = false; zoom = min(8, zoom * 1.25) } label: { Image(systemName: "plus.magnifyingglass") }
             Button { fit = true } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }.help("Fit")
+            Divider().frame(height: 14).padding(.horizontal, 3)
+            Button { drawing.toggle() } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "pencil.tip.crop.circle")
+                    Text(drawing ? "Drawing" : "Draw").font(.system(size: 10.5, weight: .semibold))
+                    if !strokes.isEmpty && !drawing { Text("\(strokes.count)").font(.system(size: 10)).foregroundStyle(.secondary) }
+                }
+                .foregroundStyle(drawing ? Theme.violet : .white.opacity(0.85))
+            }
+            .help("Draw on this image and send it to Claude")
         }
         .buttonStyle(HoverButtonStyle(padding: 4))
         .font(.system(size: 11))
         .foregroundStyle(.white.opacity(0.85))
         .padding(.horizontal, 6).padding(.vertical, 3)
         .background(Capsule().fill(Color(white: 0.12).opacity(0.85)))
-        .padding(10)
     }
 }
 
