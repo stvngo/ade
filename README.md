@@ -65,6 +65,11 @@ system fonts throughout (SF Pro for UI, SF Mono for terminals).
 - **Swipe a to-do left** (or click ✦) to open *Start agent in…*: pick a project and ↩ starts an
   agent on that to-do in a new worktree (⌥↩ uses the main checkout). Type a new name to create a new
   project. The to-do moves to *In progress* with a live status chip.
+- **Due dates**: a chip on each to-do (red when overdue), set from the row's 📅 button or the *Due*
+  context menu (Today, Tomorrow, Next week, pick a date).
+- **Apple Reminders sync** (Settings › Reminders): to-dos sync both ways with a Reminders list
+  ("ADE" by default, or any list you pick), including completion and due dates, so they're on your
+  phone and reminders added there show up in ADE.
 
 **Usage & activity**
 - **Plan usage** in the top-right corner: 5-hour session % with a bar and weekly %. Hover it for the
@@ -80,7 +85,8 @@ system fonts throughout (SF Pro for UI, SF Mono for terminals).
   ADE never stores a token. Requires `gh auth login`. Refreshes every 30 minutes.
 
 **Calendar**
-- Next event in the top bar, today's agenda on Home, and `ade calendar [days]` so agents can check
+- Next event in the top bar, today's agenda on Home (with **+** to turn an event into a to-do due that
+  day, and the to-dos due today or overdue), and `ade calendar [days]` so agents can check
   your schedule (click *Connect Calendar* on Home once).
 
 **Persistence**

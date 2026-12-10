@@ -164,20 +164,63 @@ struct HomeView: View {
                         Button("Connect Calendar") { calendar.requestAccess() }
                     }
                 }
-            } else if calendar.today.isEmpty {
+            } else if calendar.today.isEmpty && store.dueTodos.isEmpty {
                 Text("No events today.").font(.system(size: 13)).foregroundStyle(.tertiary)
             } else {
-                ForEach(calendar.today) { e in
-                    HStack(alignment: .top, spacing: 10) {
-                        RoundedRectangle(cornerRadius: 1.5).fill(Color(nsColor: e.color)).frame(width: 3, height: 30)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(e.title).font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(e.end < Date() ? .secondary : .primary)
-                            Text(e.timeRange + (e.location.map { $0.isEmpty ? "" : " · \($0)" } ?? ""))
-                                .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+                ForEach(calendar.today) { e in eventRow(e) }
+            }
+            dueTodosList
+        }
+    }
+
+    private func eventRow(_ e: CalendarEvent) -> some View {
+        let added = store.todos.contains { $0.text == e.title && !$0.done }
+        return HStack(alignment: .top, spacing: 10) {
+            RoundedRectangle(cornerRadius: 1.5).fill(Color(nsColor: e.color)).frame(width: 3, height: 30)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.title).font(.system(size: 13, weight: .medium))
+                    .foregroundStyle(e.end < Date() ? .secondary : .primary)
+                Text(e.timeRange + (e.location.map { $0.isEmpty ? "" : " · \($0)" } ?? ""))
+                    .font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 4)
+            Button {
+                if !added { store.addTodo(e.title, dueDate: e.start) }
+            } label: {
+                Image(systemName: added ? "checkmark.circle" : "plus.circle")
+                    .foregroundStyle(added ? Theme.green : .secondary)
+            }
+            .buttonStyle(HoverButtonStyle(padding: 3))
+            .help(added ? "Already on your to-do list" : "Add as a to-do due \(e.relativeLabel)")
+        }
+        .opacity(e.end < Date() ? 0.55 : 1)
+    }
+
+    /// To-dos due today or overdue (overdue in red), with a checkbox and a jump to the agent.
+    @ViewBuilder private var dueTodosList: some View {
+        let due = store.dueTodos
+        if !due.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("DUE").font(.system(size: 10, weight: .semibold)).kerning(0.5).foregroundStyle(.tertiary)
+                    .padding(.top, calendar.today.isEmpty ? 0 : 6)
+                ForEach(due) { t in
+                    HStack(spacing: 9) {
+                        Button { withAnimation(.easeOut(duration: 0.2)) { store.toggleTodo(t.id) } } label: {
+                            RoundedRectangle(cornerRadius: 3.5)
+                                .stroke(t.isOverdue ? Theme.red : Color.secondary.opacity(0.7), lineWidth: 1.3)
+                                .frame(width: 13, height: 13)
                         }
+                        .buttonStyle(.plain)
+                        Text(t.text).font(.system(size: 12.5)).lineLimit(1)
+                        Spacer(minLength: 4)
+                        if let s = store.session(t.sessionId) {
+                            Button { store.select(s.id) } label: { StatusIcon(status: s.status, size: 11) }
+                                .buttonStyle(.plain).help("Jump to the agent")
+                        }
+                        Text(t.isOverdue ? (t.dueLabel ?? "") : "Today")
+                            .font(.system(size: 10.5, weight: .medium))
+                            .foregroundStyle(t.isOverdue ? Theme.red : Color.secondary)
                     }
-                    .opacity(e.end < Date() ? 0.55 : 1)
                 }
             }
         }

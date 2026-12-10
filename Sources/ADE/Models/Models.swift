@@ -155,6 +155,34 @@ struct TodoItem: Codable, Identifiable, Hashable {
     var createdAt = Date()
     /// Set when an agent was started for this to-do.
     var sessionId: UUID?
+    /// Due day (date-only, synced with Apple Reminders).
+    var dueDate: Date?
+    /// The linked Apple Reminders item, and when it was last synced.
+    var reminderId: String?
+    var syncedAt: Date?
+
+    /// "Today", "Tomorrow", "Mon", "Dec 12"; overdue items say how late.
+    var dueLabel: String? {
+        guard let due = dueDate else { return nil }
+        let cal = Calendar.current
+        if cal.isDateInToday(due) { return "Today" }
+        if cal.isDateInTomorrow(due) { return "Tomorrow" }
+        if cal.isDateInYesterday(due) { return "Yesterday" }
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: Date()), to: cal.startOfDay(for: due)).day ?? 0
+        if days < 0 { return due.formatted(.dateTime.month(.abbreviated).day()) }
+        if days < 7 { return due.formatted(.dateTime.weekday(.abbreviated)) }
+        return due.formatted(.dateTime.month(.abbreviated).day())
+    }
+
+    var isOverdue: Bool {
+        guard let due = dueDate, !done else { return false }
+        return Calendar.current.startOfDay(for: due) < Calendar.current.startOfDay(for: Date())
+    }
+
+    var isDueTodayOrEarlier: Bool {
+        guard let due = dueDate, !done else { return false }
+        return Calendar.current.startOfDay(for: due) <= Calendar.current.startOfDay(for: Date())
+    }
 }
 
 // MARK: - Settings
@@ -171,6 +199,9 @@ struct Settings: Codable, Hashable {
     var autoOpenPDFs = true
     /// Show images Claude reads (its Read tool) in the viewer pane.
     var showImagesClaudeReads = true
+    /// Two-way sync of to-dos with an Apple Reminders list.
+    var syncReminders = false
+    var remindersListId: String?
 
     static var defaultRoots: [String] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -193,6 +224,8 @@ extension Settings {
         windowOpacity = try c.decodeIfPresent(Double.self, forKey: .windowOpacity) ?? windowOpacity
         autoOpenPDFs = try c.decodeIfPresent(Bool.self, forKey: .autoOpenPDFs) ?? autoOpenPDFs
         showImagesClaudeReads = try c.decodeIfPresent(Bool.self, forKey: .showImagesClaudeReads) ?? showImagesClaudeReads
+        syncReminders = try c.decodeIfPresent(Bool.self, forKey: .syncReminders) ?? syncReminders
+        remindersListId = try c.decodeIfPresent(String.self, forKey: .remindersListId)
     }
 }
 

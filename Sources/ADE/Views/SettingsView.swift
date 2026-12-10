@@ -3,6 +3,7 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject var store: AppStore
     @EnvironmentObject var calendar: CalendarService
+    @EnvironmentObject var reminders: RemindersSync
     @State private var rootsText = ""
 
     var body: some View {
@@ -40,6 +41,24 @@ struct SettingsView: View {
                     Text("\(Int(store.settings.windowOpacity * 100))%").monospacedDigit().frame(width: 40)
                 }
             }
+            Section("Reminders") {
+                Toggle("Sync to-dos with Apple Reminders", isOn: $store.settings.syncReminders)
+                if store.settings.syncReminders && reminders.authorized {
+                    Picker("List", selection: Binding(get: { store.settings.remindersListId ?? "" },
+                                                      set: { reminders.switchList(to: $0) })) {
+                        ForEach(reminders.lists) { list in Text(list.title).tag(list.id) }
+                    }
+                    Text(reminders.lastSync.map { "Last synced \($0.shortAgo). Changing the list copies your open to-dos into it." }
+                         ?? "Syncing…")
+                        .font(.caption).foregroundStyle(.secondary)
+                } else {
+                    Text("To-dos are synced both ways with a Reminders list (“ADE” by default), so they're on your phone too. Due dates sync as well.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                if let error = reminders.lastError {
+                    Text(error).font(.caption).foregroundStyle(Theme.orange)
+                }
+            }
             Section("Calendar") {
                 HStack {
                     Text(calendar.authorized ? "Connected to Apple Calendar" : calendar.denied ? "Access denied (System Settings › Privacy & Security › Calendars)" : "Not connected")
@@ -52,7 +71,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 560, height: 520)
+        .frame(width: 560, height: 640)
         .onAppear { rootsText = store.settings.workspaceRoots.joined(separator: "\n") }
     }
 }

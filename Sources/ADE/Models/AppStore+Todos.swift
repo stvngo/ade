@@ -13,11 +13,21 @@ extension AppStore {
         todos.filter(\.done).sorted { ($0.doneAt ?? .distantPast) > ($1.doneAt ?? .distantPast) }
     }
 
-    func addTodo(_ text: String, groupId: UUID = TodoGroup.todayId) {
+    func addTodo(_ text: String, groupId: UUID = TodoGroup.todayId, dueDate: Date? = nil) {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !t.isEmpty else { return }
         let group = todoGroups.contains { $0.id == groupId } ? groupId : TodoGroup.todayId
-        todos.append(TodoItem(text: t, groupId: group))
+        todos.append(TodoItem(text: t, groupId: group, dueDate: dueDate.map { Calendar.current.startOfDay(for: $0) }))
+    }
+
+    func setDueDate(_ id: UUID, _ date: Date?) {
+        guard let i = todos.firstIndex(where: { $0.id == id }) else { return }
+        todos[i].dueDate = date.map { Calendar.current.startOfDay(for: $0) }
+    }
+
+    /// Open to-dos due today or earlier, overdue first.
+    var dueTodos: [TodoItem] {
+        todos.filter(\.isDueTodayOrEarlier).sorted { ($0.dueDate ?? .distantPast) < ($1.dueDate ?? .distantPast) }
     }
 
     func toggleTodo(_ id: UUID) {
@@ -116,7 +126,7 @@ extension AppStore {
             let items = todos(in: g.id)
             guard !items.isEmpty else { continue }
             lines.append("\(g.emoji.isEmpty ? "" : g.emoji + " ")\(g.name)")
-            lines += items.map { "  [ ] \($0.text)" }
+            lines += items.map { "  [ ] \($0.text)" + ($0.dueLabel.map { " (due \($0))" } ?? "") }
         }
         let progress = inProgressTodos
         if !progress.isEmpty {

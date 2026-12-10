@@ -198,6 +198,8 @@ private struct TodoRow: View {
     @State private var hover = false
     @State private var editing = false
     @State private var draft = ""
+    @State private var showDuePicker = false
+    @State private var pickedDate = Date()
 
     private let threshold: CGFloat = 70
 
@@ -272,8 +274,25 @@ private struct TodoRow: View {
                 .foregroundStyle(.secondary)
                 .help("Jump to the agent")
             }
+            if let label = item.dueLabel, !item.done {
+                Button { pickedDate = item.dueDate ?? Date(); showDuePicker = true } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "calendar").font(.system(size: 9))
+                        Text(label).font(.system(size: 11, weight: .medium))
+                    }
+                    .padding(.horizontal, 6).padding(.vertical, 2)
+                    .background(Capsule().fill((item.isOverdue ? Theme.red : Theme.blue).opacity(0.15)))
+                    .foregroundStyle(item.isOverdue ? Theme.red : Color.secondary)
+                }
+                .buttonStyle(.plain)
+                .help(item.isOverdue ? "Overdue" : "Due date")
+            }
             Spacer(minLength: 4)
             if hover && !item.done && !editing {
+                Button { pickedDate = item.dueDate ?? Date(); showDuePicker = true } label: { Image(systemName: "calendar.badge.plus") }
+                    .buttonStyle(HoverButtonStyle(padding: 3))
+                    .foregroundStyle(.secondary)
+                    .help("Set a due date")
                 Button(action: onStartAgent) { Image(systemName: "sparkles") }
                     .buttonStyle(HoverButtonStyle(padding: 3))
                     .foregroundStyle(Theme.violet)
@@ -290,8 +309,39 @@ private struct TodoRow: View {
         .background(RoundedRectangle(cornerRadius: 6).fill(hover || pickerOpen ? Color.white.opacity(0.05) : Color.clear))
         .contentShape(Rectangle())
         .onHover { hover = $0 }
+        .popover(isPresented: $showDuePicker, arrowEdge: .trailing) {
+            VStack(alignment: .leading, spacing: 10) {
+                DatePicker("Due", selection: $pickedDate, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                HStack {
+                    if item.dueDate != nil {
+                        Button("Remove") { store.setDueDate(item.id, nil); showDuePicker = false }
+                    }
+                    Spacer()
+                    Button("Set") { store.setDueDate(item.id, pickedDate); showDuePicker = false }
+                        .keyboardShortcut(.defaultAction)
+                }
+                .controlSize(.small)
+            }
+            .padding(12)
+        }
         .contextMenu {
             Button("Start Agent…", action: onStartAgent)
+            Menu("Due") {
+                Button("Today") { store.setDueDate(item.id, Date()) }
+                Button("Tomorrow") { store.setDueDate(item.id, Calendar.current.date(byAdding: .day, value: 1, to: Date())) }
+                Button("Next Week") {
+                    let cal = Calendar.current
+                    let nextMonday = cal.nextDate(after: Date(), matching: DateComponents(weekday: 2), matchingPolicy: .nextTime)
+                    store.setDueDate(item.id, nextMonday)
+                }
+                Button("Pick a Date…") { pickedDate = item.dueDate ?? Date(); showDuePicker = true }
+                if item.dueDate != nil {
+                    Divider()
+                    Button("Remove Due Date") { store.setDueDate(item.id, nil) }
+                }
+            }
             Button("Edit") { draft = item.text; editing = true }
             Menu("Move to") {
                 ForEach(store.todoGroups) { g in

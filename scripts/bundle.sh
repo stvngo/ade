@@ -41,6 +41,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   </dict></array>
   <key>NSCalendarsFullAccessUsageDescription</key>
   <string>ADE shows today's events and lets your agents read your calendar with the ade CLI.</string>
+  <key>NSRemindersFullAccessUsageDescription</key>
+  <string>ADE syncs your to-do list with a Reminders list so it's on your phone too.</string>
+  <key>NSRemindersUsageDescription</key>
+  <string>ADE syncs your to-do list with a Reminders list so it's on your phone too.</string>
   <key>NSCalendarsUsageDescription</key>
   <string>ADE shows today's events and lets your agents read your calendar with the ade CLI.</string>
 </dict>

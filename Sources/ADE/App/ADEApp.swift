@@ -14,6 +14,7 @@ struct ADEApp: App {
                 .environmentObject(AppDelegate.calendar)
                 .environmentObject(AppDelegate.activity)
                 .environmentObject(AppDelegate.github)
+                .environmentObject(AppDelegate.reminders)
         }
         .commands { ADECommands(store: AppDelegate.store) }
     }
@@ -29,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     static let activity = ActivityService()
     static let github = GitHubService()
+    static let reminders = RemindersSync()
     var store: AppStore { Self.store }
     private var window: NSWindow?
 
@@ -47,6 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             .environmentObject(Self.calendar)
             .environmentObject(Self.activity)
             .environmentObject(Self.github)
+            .environmentObject(Self.reminders)
             .frame(minWidth: 960, minHeight: 600)
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1440, height: 900),
                          styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
@@ -88,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         showMainWindow()
+        Self.reminders.start(store: Self.store)
         NSApp.activate(ignoringOtherApps: true)
         // When launched by opening a folder, AppKit may order the window out during launch.
         for delay in [0.3, 1.0] {
