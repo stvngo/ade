@@ -103,14 +103,15 @@ final class Bridge {
     terminals side by side, with a PDF/image/video viewer pane). The `ade` command (also at "$ADE_CLI") talks to the app:
       ade open <path>                          Show a PDF, image or video (mp4/mov) beside the user (e.g. a compiled PDF, a plot or an animation you made).
       ade pdf.reply <thread-id> "<text>"       Reply in a PDF comment thread after handling it.
+      ade build [file.pdf]                     Rebuild a PDF with ADE's build (Makefile / latexmk / Marp / Typst) and print errors.
       ade title "<3-5 word title>"             Rename this session's tab.
       ade worktree.create name=<slug> prompt="<task>" [focus=false]
                                                Start another agent in a new git worktree of this project.
       ade calendar [days]                      Print the user's Apple Calendar events (default: today).
       ade todo.list | ade todo.add "<text>"    Read or add to the user's to-do list.
     PDF comment threads: when a message says the user commented on a PDF, edit the source that produces it \
-    (use the thread's source location / quoted text to find the spot), rebuild the PDF if there is a build \
-    command, then reply with `ade pdf.reply <id> "<one-line summary>"`. Keep replies short. \
+    (use the thread's source location / quoted text to find the spot), rebuild the PDF (`ade build <pdf>` \
+    runs the project's build and shows the user the result), then reply with `ade pdf.reply <id> "<one-line summary>"`. Keep replies short. \
     When you produce a plot or a PDF the user will want to look at, run `ade open <path>`.
     """
 
@@ -184,6 +185,9 @@ final class Bridge {
           esac
         done
         send worktree.create "$name" "$prompt" "$focus"; wait_reply 60 ;;
+      build)
+        p="${1:-}"; [ -n "$p" ] && p="$(abspath "$p")"
+        send build "$p"; wait_reply 600 ;;
       calendar|cal)
         send calendar "${1:-1}"; wait_reply 10 ;;
       todo.add)
@@ -195,6 +199,7 @@ final class Bridge {
     ade — control the ADE app from a Claude Code session
       ade open <file>                        show a PDF, image or video (mp4/mov) in the viewer pane
       ade pdf.reply <thread-id> "<text>"     reply to a PDF comment thread
+      ade build [file.pdf]                   rebuild a PDF and print errors
       ade title "<title>"                    rename this session
       ade worktree.create name=<slug> prompt="<task>" [focus=true|false]
       ade calendar [days]                    list Apple Calendar events

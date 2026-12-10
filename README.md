@@ -44,6 +44,14 @@ system fonts throughout (SF Pro for UI, SF Mono for terminals).
   the tab (toggle in Settings).
 - LaTeX / Marp / Typst projects open their newest PDF automatically.
 - Claude can show you things with `ade open plot.png` (it's told about this in its system prompt).
+- **Build loop** for LaTeX, Marp and Typst: ▶ Build on the PDF (⌘B) runs the nearest Makefile, otherwise
+  `latexmk`/`pdflatex` on the matching `.tex` (or Marp / Typst), and shows ✓ with the time or the error
+  count. **Auto** rebuilds whenever source files change. Errors are listed at the bottom of the PDF;
+  click one to see the source around that line, open it in your editor (Cursor, VS Code, Zed,
+  Sublime) or hit **Fix with Claude**. The command can be overridden per PDF, and Claude can run
+  `ade build` to rebuild and get the errors back.
+- **⌘-click in a PDF** jumps to that spot in the source (SyncTeX when available, otherwise by matching
+  the line's text): a peek of the surrounding code with *Open in Editor* and *Comment…*.
 - **Comment on a PDF**: select text → *Note ↩* → type → ↩. The passage is highlighted and the
   comment is sent into the workspace's Claude session with the thread id, page, quoted text and source
   location (SyncTeX if available, otherwise found by searching your `.tex` / `.md` sources).
@@ -107,6 +115,7 @@ there, like any terminal app) and, when you connect it, your calendars.
 | ⌃⇥ / ⌃⇧⇥, ⇧⌘] / ⇧⌘[ | Next / previous session |
 | ⇧⌘R | Next finished session |
 | ⇧⌘E | Open a PDF or image in the viewer |
+| ⌘B | Build the PDF in the viewer |
 | ⇧⌘V | Toggle the viewer |
 | ⌘\\ | Toggle sidebar |
 | ⌘0 | Home |
@@ -121,6 +130,7 @@ explains it:
 ```
 ade open <file>                          show a PDF, image or video in the viewer
 ade pdf.reply <thread-id> "<text>"       reply to a PDF comment thread
+ade build [file.pdf]                     rebuild a PDF and print errors
 ade title "<title>"                      rename this session
 ade worktree.create name=<slug> prompt="<task>" [focus=true]
 ade calendar [days]                      list Apple Calendar events

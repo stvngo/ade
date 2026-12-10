@@ -15,6 +15,16 @@ extension AppStore {
                 bridge.respond(msg.requestId, "ade: no PDF thread with id \(id)")
             }
 
+        case "build":
+            let wsId = session(msg.sessionId)?.workspaceId ?? selectedWorkspace?.id
+            guard let pdf = pdfToBuild(argument: msg.args.first, wsId: wsId), let root = buildRoot(for: pdf, wsId: wsId) else {
+                bridge.respond(msg.requestId, "ade: no PDF to build. Pass one: ade build path/to/file.pdf"); return
+            }
+            if let wsId { openFile(pdf, in: wsId, focus: false) }
+            builds.build(pdf: pdf, root: root) { [weak self] result in
+                self?.bridge.respond(msg.requestId, Self.buildReport(pdf: pdf, result: result))
+            }
+
         case "calendar":
             let days = Int(msg.args.first ?? "1") ?? 1
             bridge.respond(msg.requestId, calendar?.agendaText(days: days) ?? "Calendar unavailable.")

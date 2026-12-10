@@ -5,11 +5,17 @@ import SwiftUI
 /// PDFView that reports clicks on ADE highlights, mouse-ups (end of a selection) and Return.
 final class CommentPDFView: PDFView {
     var onAnnotationClick: ((PDFAnnotation, PDFPage) -> Bool)?
+    /// ⌘-click: jump to source.
+    var onCommandClick: ((PDFPage, CGPoint) -> Void)?
     var onSelectionFinished: (() -> Void)?
     var onReturn: (() -> Bool)?
 
     override func mouseDown(with event: NSEvent) {
         let p = convert(event.locationInWindow, from: nil)
+        if event.modifierFlags.contains(.command), let page = page(for: p, nearest: false), let handler = onCommandClick {
+            handler(page, convert(p, to: page))
+            return
+        }
         if let page = page(for: p, nearest: false) {
             let pp = convert(p, to: page)
             if let hit = page.annotations.last(where: { ($0.userName ?? "").hasPrefix("ade:") && $0.bounds.contains(pp) }),
@@ -74,6 +80,7 @@ final class PDFReviewController: NSView, NSPopoverDelegate {
             guard let self, self.hasSelection else { return false }
             self.openComposer(); return true
         }
+        pdfView.onCommandClick = { [weak self] page, point in self?.peekSource(page: page, point: point) }
         pdfView.onAnnotationClick = { [weak self] annotation, page in
             guard let self, let id = annotation.userName?.replacingOccurrences(of: "ade:", with: "") else { return false }
             self.showThread(id, anchor: annotation.bounds, page: page)
@@ -269,6 +276,43 @@ final class PDFReviewController: NSView, NSPopoverDelegate {
             self.syncAnnotations()
         }, onCancel: { [weak self] in self?.popover?.close() })
         present(AnyView(composer.environmentObject(store)), at: anchor)
+    }
+
+    // MARK: Jump to source (⌘-click)
+
+    /// Finds the source line for a point in the PDF (SyncTeX, else by searching the sources for the
+    /// clicked line's text) and shows it in a popover.
+    private func peekSource(page: PDFPage, point: CGPoint) {
+        guard let store, let doc = pdfView.document else { return }
+        let pageIndex = doc.index(for: page)
+        let pageHeight = page.bounds(for: .mediaBox).height
+        let lineSelection = page.selectionForLine(at: point)
+        let lineText = lineSelection?.string ?? ""
+        let root = store.buildRoot(for: path, wsId: workspaceId) ?? (path as NSString).deletingLastPathComponent
+        let pdf = path
+        let anchor = pdfView.convert(lineSelection.map { $0.bounds(for: page) } ?? CGRect(origin: point, size: CGSize(width: 1, height: 1)), from: page)
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let location = SyncTeX.sourceLocation(pdf: pdf, pageIndex: pageIndex, point: point, pageHeight: pageHeight, root: root)
+                ?? SourceSearch.locate(quote: lineText, root: root)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                guard let location, let colon = location.lastIndex(of: ":"), let line = Int(location[location.index(after: colon)...]) else {
+                    self.present(AnyView(Text("Couldn't find this spot in the sources.").font(.system(size: 12)).padding(14)), at: anchor)
+                    return
+                }
+                let rel = String(location[..<colon])
+                let file = rel.hasPrefix("/") ? rel : "\(root)/\(rel)"
+                let peek = SourceSnippet(file: file, line: line, onComment: { [weak self] in
+                    guard let self else { return }
+                    self.popover?.close()
+                    if let lineSelection { self.pdfView.setCurrentSelection(lineSelection, animate: false) }
+                    self.openComposer()
+                })
+                .padding(14)
+                .frame(width: 560)
+                self.present(AnyView(peek.environmentObject(store)), at: anchor)
+            }
+        }
     }
 
     // MARK: Threads
@@ -514,6 +558,16 @@ struct PDFReviewPane: View {
             }
             toolbar(threads)
                 .padding(10)
+            VStack {
+                HStack {
+                    BuildBar(pdf: path, workspaceId: workspaceId)
+                    Spacer()
+                }
+                Spacer()
+                BuildIssuesPanel(pdf: path, workspaceId: workspaceId)
+            }
+            .padding(10)
+            .allowsHitTesting(true)
         }
     }
 
@@ -528,7 +582,7 @@ struct PDFReviewPane: View {
                 Button { step(1, threads) } label: { Image(systemName: "chevron.right") }
                 Divider().frame(height: 14).padding(.horizontal, 3)
             } else {
-                Text("Select text to comment").font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 6)
+                Text("Select text to comment · ⌘-click for source").font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 6)
             }
             Button { model.showResolved.toggle() } label: {
                 Image(systemName: model.showResolved ? "checkmark.circle.fill" : "checkmark.circle")

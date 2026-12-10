@@ -209,6 +209,7 @@ struct PersistedState: Codable {
     var selectedSessionId: UUID?
     var sidebarVisible = true
     var planUsage: PlanUsage?
+    var buildConfigs: [String: BuildConfig]?
 
     static let defaultGroups: [TodoGroup] = [
         TodoGroup(id: TodoGroup.todayId, name: "Today", emoji: "⭐️"),

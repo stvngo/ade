@@ -60,6 +60,8 @@ final class AppStore: ObservableObject {
 
     let terminals = TerminalManager()
     let bridge = Bridge()
+    /// Document builds (LaTeX / Marp / Typst) for PDFs in the viewer.
+    let builds = BuildManager()
     weak var calendar: CalendarService?
     private var cancellables = Set<AnyCancellable>()
     private var gitTimer: Timer?
@@ -79,6 +81,11 @@ final class AppStore: ObservableObject {
         terminals.store = self
         bridge.handler = { [weak self] msg in self?.handleBridge(msg) }
         Notifier.shared.setUp(store: self)
+        // Build status changes should refresh views that read the store.
+        builds.objectWillChange
+            .sink { [weak self] in self?.objectWillChange.send() }
+            .store(in: &cancellables)
+        restoreBuildWatchers()
         bridge.start()
 
         // Capture the login shell environment off the main thread so the first terminal opens fast.
@@ -692,13 +699,15 @@ final class AppStore: ObservableObject {
         selectedSessionId = sessions.contains { $0.id == state.selectedSessionId } ? state.selectedSessionId : nil
         sidebarVisible = state.sidebarVisible
         planUsage = state.planUsage
+        builds.configs = state.buildConfigs ?? [:]
     }
 
     func save() {
         let state = PersistedState(projects: projects, workspaces: workspaces, sessions: sessions,
                                    threads: threads, todoGroups: todoGroups, todos: todos,
                                    settings: settings, selectedSessionId: selectedSessionId,
-                                   sidebarVisible: sidebarVisible, planUsage: planUsage)
+                                   sidebarVisible: sidebarVisible, planUsage: planUsage,
+                                   buildConfigs: builds.configs.isEmpty ? nil : builds.configs)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
         encoder.dateEncodingStrategy = .deferredToDate
