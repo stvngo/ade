@@ -25,19 +25,25 @@ struct Spinner: View {
     var color: Color = .accentColor
     var size: CGFloat = 12
     var lineWidth: CGFloat = 1.6
-    @State private var spinning = false
+    var period: Double = 0.9
 
+    // The angle is derived from the clock on every frame instead of a `repeatForever` implicit
+    // animation. A repeating implicit animation also captures any layout change that happens in
+    // the same transaction (e.g. Home fading in), making the spinner drift around forever.
     var body: some View {
-        ZStack {
-            Circle().stroke(color.opacity(0.22), lineWidth: lineWidth)
-            Circle()
-                .trim(from: 0, to: 0.3)
-                .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                .rotationEffect(.degrees(spinning ? 360 : 0))
-                .animation(.linear(duration: 0.9).repeatForever(autoreverses: false), value: spinning)
+        TimelineView(.animation(minimumInterval: 1.0 / 60)) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            let angle = t.truncatingRemainder(dividingBy: period) / period * 360
+            ZStack {
+                Circle().stroke(color.opacity(0.22), lineWidth: lineWidth)
+                Circle()
+                    .trim(from: 0, to: 0.3)
+                    .stroke(color, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                    .rotationEffect(.degrees(angle))
+            }
+            .frame(width: size, height: size)
         }
         .frame(width: size, height: size)
-        .onAppear { spinning = true }
     }
 }
 
