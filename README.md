@@ -5,6 +5,8 @@ worktree gets its own live `claude` terminal, finished agents light up green for
 plots open right next to the conversation, and you can highlight a passage in a PDF, comment on it,
 and have the comment land in Claude's prompt.
 
+**Project page with screenshots of every feature: https://stvngo.github.io/ade/**
+
 Written in Swift (SwiftUI + AppKit), using [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm) for
 terminals, PDFKit for the viewer and EventKit for Apple Calendar. Slightly translucent window, Apple
 system fonts throughout (SF Pro for UI, SF Mono for terminals).
