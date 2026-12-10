@@ -337,11 +337,17 @@ enum StatsFormat {
 struct ActivitySection: View {
     @EnvironmentObject var activity: ActivityService
     @EnvironmentObject var github: GitHubService
+    /// Stats tiles are collapsed by default; remembered per user.
+    @AppStorage("ade.home.showClaudeStats") private var showStats = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let s = activity.summary, !s.days.isEmpty {
-                chartLabel("Claude Code", detail: "\(s.totalMessages.formatted()) messages since \(s.firstSessionDate?.formatted(.dateTime.month(.abbreviated).year()) ?? "you started")")
+                claudeLabel(s)
+                if showStats {
+                    stats(s)
+                        .transition(.opacity.combined(with: .move(edge: .top)))
+                }
                 ActivityHeatmap(summary: s)
             } else if activity.loading {
                 Text("Loading activity…").font(.system(size: 12)).foregroundStyle(.tertiary)
@@ -352,15 +358,39 @@ struct ActivitySection: View {
 
             githubChart
                 .padding(.top, 6)
-
-            if let s = activity.summary, !s.days.isEmpty {
-                stats(s).padding(.top, 6)
-            }
         }
         .onAppear {
             activity.refresh()
             github.refresh()
         }
+    }
+
+    /// "Claude Code  19,060 messages since Apr 2026 · 13-day streak        Stats ▸"
+    private func claudeLabel(_ s: ActivitySummary) -> some View {
+        HStack(spacing: 6) {
+            Text("Claude Code").font(.system(size: 12, weight: .semibold))
+            Text(claudeDetail(s)).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1)
+            Spacer()
+            Button {
+                withAnimation(.easeOut(duration: 0.18)) { showStats.toggle() }
+            } label: {
+                HStack(spacing: 4) {
+                    Text("Stats").font(.system(size: 11, weight: .medium))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 8.5, weight: .bold))
+                        .rotationEffect(.degrees(showStats ? 90 : 0))
+                }
+            }
+            .buttonStyle(HoverButtonStyle(padding: 4))
+            .foregroundStyle(.secondary)
+            .help(showStats ? "Hide Claude Code stats" : "Show Claude Code stats")
+        }
+    }
+
+    private func claudeDetail(_ s: ActivitySummary) -> String {
+        var text = "\(s.totalMessages.formatted()) messages since \(s.firstSessionDate?.formatted(.dateTime.month(.abbreviated).year()) ?? "you started")"
+        if s.currentStreak > 1 { text += " · \(s.currentStreak)-day streak" }
+        return text
     }
 
     private func chartLabel(_ title: String, detail: String, url: URL? = nil) -> some View {
@@ -392,7 +422,7 @@ struct ActivitySection: View {
     }
 
     @ViewBuilder private func stats(_ s: ActivitySummary) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 120), spacing: 10)], alignment: .leading, spacing: 10) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 8)], alignment: .leading, spacing: 8) {
             tile("Sessions", s.totalSessions.formatted())
             tile("Messages", s.totalMessages.formatted())
             tile("Active days", "\(s.activeDays)")
@@ -415,12 +445,12 @@ struct ActivitySection: View {
     }
 
     private func tile(_ label: String, _ value: String) -> some View {
-        VStack(alignment: .leading, spacing: 3) {
-            Text(value).font(.system(size: 15, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
-            Text(label).font(.system(size: 10.5)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(value).font(.system(size: 13.5, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.7)
+            Text(label).font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(10)
+        .padding(.horizontal, 9).padding(.vertical, 7)
         .background(RoundedRectangle(cornerRadius: 8).fill(Color.white.opacity(0.045)))
     }
 }
