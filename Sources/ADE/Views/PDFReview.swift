@@ -561,11 +561,18 @@ struct PDFReviewPane: View {
                 Text(err).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             VStack {
-                // One row so the build bar and the comment toolbar never overlap.
-                HStack(alignment: .top, spacing: 8) {
-                    BuildBar(pdf: path, workspaceId: workspaceId)
-                    Spacer(minLength: 0)
-                    toolbar(threads)
+                // Side by side when there's room; otherwise the build bar sits above the comment
+                // toolbar. Both keep their natural width so their text never wraps into a column.
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .top, spacing: 8) {
+                        BuildBar(pdf: path, workspaceId: workspaceId).fixedSize()
+                        Spacer(minLength: 0)
+                        toolbar(threads).fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        BuildBar(pdf: path, workspaceId: workspaceId).fixedSize()
+                        toolbar(threads).fixedSize()
+                    }
                 }
                 Spacer()
                 BuildIssuesPanel(pdf: path, workspaceId: workspaceId)

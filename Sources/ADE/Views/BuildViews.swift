@@ -138,23 +138,11 @@ struct BuildIssuesPanel: View {
         let status = store.builds.status(pdf)
         if let result = status.result, status.phase == .failed, !result.errors.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 8) {
-                    Image(systemName: "xmark.octagon.fill").foregroundStyle(Theme.red)
-                    Text("Build failed · \(result.errors.count) error\(result.errors.count == 1 ? "" : "s")")
-                        .font(.system(size: 12, weight: .semibold))
-                    Spacer()
-                    Button {
-                        store.sendBuildErrorsToClaude(pdf: pdf, wsId: workspaceId)
-                    } label: {
-                        Label("Fix with Claude", systemImage: "sparkles").font(.system(size: 11, weight: .semibold))
-                    }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.violet)
-                    .controlSize(.small)
-                    Button { withAnimation(.easeOut(duration: 0.15)) { collapsed.toggle() } } label: {
-                        Image(systemName: collapsed ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .semibold))
-                    }
-                    .buttonStyle(HoverButtonStyle(padding: 4))
+                // Full labels when there's room, shorter ones in a narrow pane; never wraps.
+                ViewThatFits(in: .horizontal) {
+                    header(result, title: "Build failed · \(errorCount(result))", fix: "Fix with Claude")
+                    header(result, title: errorCount(result), fix: "Fix")
+                    header(result, title: "\(result.errors.count)", fix: nil)
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 if !collapsed {
@@ -171,6 +159,35 @@ struct BuildIssuesPanel: View {
             .background(RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.11).opacity(0.96)))
             .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.red.opacity(0.35)))
             .shadow(color: .black.opacity(0.35), radius: 16, y: 6)
+        }
+    }
+
+    private func errorCount(_ result: BuildResult) -> String {
+        "\(result.errors.count) error\(result.errors.count == 1 ? "" : "s")"
+    }
+
+    private func header(_ result: BuildResult, title: String, fix: String?) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "xmark.octagon.fill").foregroundStyle(Theme.red)
+            Text(title).font(.system(size: 12, weight: .semibold)).lineLimit(1).fixedSize()
+            Spacer(minLength: 6)
+            Button {
+                store.sendBuildErrorsToClaude(pdf: pdf, wsId: workspaceId)
+            } label: {
+                if let fix {
+                    Label(fix, systemImage: "sparkles").font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize()
+                } else {
+                    Image(systemName: "sparkles").font(.system(size: 11, weight: .semibold))
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            .tint(Theme.violet)
+            .controlSize(.small)
+            .help("Send the errors to Claude to fix")
+            Button { withAnimation(.easeOut(duration: 0.15)) { collapsed.toggle() } } label: {
+                Image(systemName: collapsed ? "chevron.up" : "chevron.down").font(.system(size: 10, weight: .semibold))
+            }
+            .buttonStyle(HoverButtonStyle(padding: 4))
         }
     }
 
