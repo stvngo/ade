@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ADE — Agentic Development Environment</title>
+  <meta name="description" content="ADE is a native macOS environment for running many Claude Code agents side by side, each in its own git worktree, with a PDF/image viewer, comment-to-Claude review, LaTeX build loop, to-dos, calendar and usage in one window.">
+  <link rel="icon" href="images/icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<button class="menu-toggle" aria-label="Contents">☰ Contents</button>
+
+<aside class="sidebar">
+  <a class="brand" href="#overview">
+    <img src="images/icon.png" alt="">
+    <div><strong>ADE</strong><span>Agentic Development Environment</span></div>
+  </a>
+
+  <nav class="nav-group">
+    <h4>Introduction</h4>
+    <a href="#overview">Overview</a>
+    <a href="#problem">The problem</a>
+    <a href="#tour">What it looks like</a>
+    <a href="#tools">Tools it brings together</a>
+    <a href="#workflow">How I work in it</a>
+    <a href="#agents">How the agents fit in</a>
+  </nav>
+
+  <nav class="nav-group">
+    <h4>Agents</h4>
+    <a href="#sessions">Sessions &amp; the sidebar</a>
+    <a href="#status">Status &amp; review</a>
+    <a href="#worktrees">Worktrees</a>
+    <a href="#open-project">Opening projects</a>
+  </nav>
+
+  <nav class="nav-group">
+    <h4>Documents</h4>
+    <a href="#pdf-review">PDF review &amp; comments</a>
+    <a href="#build">LaTeX build loop</a>
+    <a href="#editor">Source editor</a>
+    <a href="#images">Images &amp; video</a>
+    <a href="#drawing">Drawing on images</a>
+  </nav>
+
+  <nav class="nav-group">
+    <h4>Planning</h4>
+    <a href="#todos">To-dos &amp; Reminders</a>
+    <a href="#home">Home, calendar &amp; activity</a>
+    <a href="#usage">Plan usage</a>
+  </nav>
+
+  <nav class="nav-group">
+    <h4>Reference</h4>
+    <a href="#shortcuts">Keyboard shortcuts</a>
+    <a href="#cli">The <code>ade</code> CLI</a>
+    <a href="#architecture">How it's built</a>
+    <a href="#install">Build &amp; run</a>
+  </nav>
+
+  <div class="sidebar-footer">
+    <a href="https://github.com/stvngo/ade">
+      <svg viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+      github.com/stvngo/ade
+    </a>
+  </div>
+</aside>
+
+<main>
+<div class="content">
+
+  <!-- ===================== INTRODUCTION ===================== -->
+
+  <section id="overview" class="hero">
+    <p class="eyebrow">DSC 190 · Final Project · Option 3</p>
+    <h1>ADE: an Agentic Development Environment</h1>
+    <p class="subtitle">
+      A native macOS app where I run many Claude Code agents side by side, each in its own git
+      worktree, next to the PDFs, plots and to-dos they're working on, and get told the moment
+      one of them needs me.
+    </p>
+    <div class="buttons">
+      <a class="button primary" href="https://github.com/stvngo/ade">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        Source on GitHub
+      </a>
+      <a class="button" href="#install">Build &amp; run</a>
+      <a class="button" href="#tour">Take the tour</a>
+    </div>
+    <figure>
+      <img src="images/hero.jpg" alt="ADE with several projects in the sidebar, a Claude Code session in the middle and a LaTeX paper and its PDF side by side on the right">
+      <figcaption>ADE on a normal day: five projects in the sidebar, a Claude Code agent working on my
+        GamiBench paper, and the paper's LaTeX source and compiled PDF side by side.</figcaption>
+    </figure>
+  </section>
+
+  <section id="problem">
+    <p class="eyebrow">Introduction</p>
+    <h2>The problem</h2>
+    <p class="lead">Coding agents are good enough that I now run several at once, but the tools around
+      them weren't built for that.</p>
+    <p>
+      In a typical week I have Claude Code working on a research paper in LaTeX, a cell-tracking
+      analysis that produces dozens of plots, a data-extraction project, a literature-review agent
+      and my coursework. Doing that in plain terminal tabs meant:
+    </p>
+    <ul>
+      <li><strong>No overview.</strong> I couldn't tell which agent was still working, which had
+        finished, and which was stuck waiting for a permission prompt without clicking through every tab.</li>
+      <li><strong>Agents stepping on each other.</strong> Two agents in the same checkout race on the
+        same files; git worktrees fix that, but creating and tracking them by hand is tedious.</li>
+      <li><strong>Reviewing documents was clumsy.</strong> To ask for a change to a PDF I had to find the
+        sentence, copy it into the terminal, explain where it is, then reopen the PDF after the rebuild.</li>
+      <li><strong>Plots lived somewhere else.</strong> Every figure an agent made meant opening Finder or Preview.</li>
+      <li><strong>My to-dos, calendar and usage limits were in other apps</strong>, so starting the next
+        task, remembering a deadline, or noticing I was about to hit my plan limit meant context switching.</li>
+    </ul>
+    <p>
+      ADE puts all of that in one window. It doesn't replace Claude Code; it hosts the real
+      <code>claude</code> CLI in real terminals and builds the missing pieces around it.
+    </p>
+  </section>
+
+  <section id="tour">
+    <p class="eyebrow">Introduction</p>
+    <h2>What it looks like</h2>
+    <p class="lead">One translucent dark window with three columns and a top bar.</p>
+    <figure>
+      <img src="images/sessions.jpg" alt="ADE's main window: sidebar of projects and sessions, a Claude Code terminal, and a viewer pane with plots">
+      <figcaption>The main window. Left: projects and their agents. Middle: the selected Claude Code
+        session. Right: the viewer, here showing plots from my cell-tracking analysis.</figcaption>
+    </figure>
+    <div class="cards">
+      <div class="card"><h4>Sidebar</h4><p>Every project, grouped with its worktrees and sessions. Each row shows the agent's title, a one-line summary of what it last did, its status and how long it's been in that state.</p></div>
+      <div class="card"><h4>Session pane</h4><p>A real terminal running <code>claude</code> (or a shell), with tabs for every session in the same project or worktree.</p></div>
+      <div class="card"><h4>Viewer pane</h4><p>PDFs, images, videos and source files in tabs, two side by side if you like. PDFs can be commented on, built and searched back to their source.</p></div>
+      <div class="card"><h4>Top bar</h4><p>Project and branch with unmerged/changed counts, my Claude plan usage, the next calendar event, and toggles for the viewer and to-dos.</p></div>
+    </div>
+    <p>
+      The window is slightly translucent, uses Apple's system fonts (SF Pro for the interface and SF
+      Mono for terminals and code), and everything is keyboard-driven. Overlays like the to-do list
+      and the project switcher float over the window instead of opening new ones.
+    </p>
+  </section>
+
+  <section id="tools">
+    <p class="eyebrow">Introduction</p>
+    <h2>Tools it brings together</h2>
+    <p class="lead">ADE is mostly glue: it connects tools I already use so that they work as one.</p>
+    <table>
+      <thead><tr><th>Tool</th><th>How ADE uses it</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Claude Code CLI</strong></td><td>Every agent is the real <code>claude</code> process in a pseudo-terminal. ADE passes it status hooks, a status-line command and a short system prompt describing ADE, and resumes conversations with <code>claude --resume</code> after a restart.</td></tr>
+        <tr><td><strong>git &amp; git worktrees</strong></td><td>One click (or one to-do) creates <code>.claude/worktrees/&lt;name&gt;</code> on its own branch so parallel agents never touch the same files; the top bar shows branch, unmerged commits and changed files.</td></tr>
+        <tr><td><strong>LaTeX / Marp / Typst</strong></td><td>A build loop that runs <code>make</code>, <code>latexmk</code>, Marp or Typst, rebuilds on save, parses errors and maps PDF positions back to source lines (SyncTeX or text matching).</td></tr>
+        <tr><td><strong>PDFKit, AVKit</strong></td><td>The viewer: PDFs with comment threads, images with drawing tools, and a native video player; everything reloads when the file changes.</td></tr>
+        <tr><td><strong>Apple Calendar &amp; Reminders</strong></td><td>Today's events on Home and in the top bar (EventKit), deadlines turned into to-dos, and two-way sync of the to-do list with a Reminders list so it's on my phone.</td></tr>
+        <tr><td><strong>GitHub CLI</strong></td><td>My contribution calendar on Home, fetched with <code>gh api graphql</code>, so ADE never stores a token.</td></tr>
+        <tr><td><strong>Claude usage data</strong></td><td>Plan limits (5-hour and weekly) from Claude Code's status-line data, and the <code>/stats</code> activity history drawn as a heatmap.</td></tr>
+        <tr><td><strong>macOS</strong></td><td>Notifications when an agent finishes in the background, a Dock badge for sessions to review, and an <code>ade://</code> URL scheme for launchers.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="workflow">
+    <p class="eyebrow">Introduction</p>
+    <h2>How I work in it</h2>
+    <p class="lead">A typical session, start to finish.</p>
+    <ol class="steps">
+      <li><strong>Start on Home.</strong> I see what's running, today's calendar, what's due, my Claude and GitHub activity, and how much of my plan I've used.</li>
+      <li><strong>Pick a to-do and hand it to an agent.</strong> In the to-do list (<kbd>⌘</kbd><kbd>J</kbd>) I swipe a to-do left, pick the project, and ADE creates a fresh worktree and starts Claude on that task. A spinner shows while it spins up.</li>
+      <li><strong>Keep several agents going.</strong> While one works, I switch to another (<kbd>⌘</kbd><kbd>1</kbd>…<kbd>9</kbd>) or open a project (<kbd>⌘</kbd><kbd>P</kbd>). Agents keep running in the background.</li>
+      <li><strong>Review when they're done.</strong> A session that finishes while I'm elsewhere turns green (and pings me if ADE is in the background). Hovering shows what I asked and what it did; <kbd>⇧</kbd><kbd>⌘</kbd><kbd>R</kbd> jumps to the next one to review.</li>
+      <li><strong>Review documents in place.</strong> For the paper, I select a sentence in the PDF, write a comment, and it goes straight to Claude with the location; Claude edits, rebuilds and replies in the thread. For plots, I circle the part I mean and send the marked-up image.</li>
+      <li><strong>Edit by hand when it's faster.</strong> <kbd>⌘</kbd>-click in the PDF jumps to the line in the built-in editor; saving rebuilds the PDF beside it.</li>
+    </ol>
+  </section>
+
+  <section id="agents">
+    <p class="eyebrow">Introduction</p>
+    <h2>How the agents fit in</h2>
+    <p class="lead">ADE and each Claude Code agent talk to each other in both directions.</p>
+    <div class="diagram">
+      <svg viewBox="0 0 760 250" width="760" role="img" aria-label="Diagram: ADE launches claude with hooks; hooks and the ade CLI write messages to an inbox the app reads; the app types prompts into the terminal">
+        <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#7b6ef6"/></marker></defs>
+        <rect x="20" y="70" width="190" height="110" rx="14" fill="none" stroke="#7b6ef6" stroke-width="2"/>
+        <text x="115" y="112" text-anchor="middle" font-family="Inter, sans-serif" font-size="17" font-weight="700" fill="currentColor">ADE app</text>
+        <text x="115" y="136" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" fill="#7d8391">sidebar · viewer · to-dos</text>
+        <text x="115" y="154" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" fill="#7d8391">status · threads · builds</text>
+        <rect x="550" y="70" width="190" height="110" rx="14" fill="none" stroke="#2fa35a" stroke-width="2"/>
+        <text x="645" y="112" text-anchor="middle" font-family="Inter, sans-serif" font-size="17" font-weight="700" fill="currentColor">claude (CLI)</text>
+        <text x="645" y="136" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" fill="#7d8391">one per session,</text>
+        <text x="645" y="154" text-anchor="middle" font-family="Inter, sans-serif" font-size="12.5" fill="#7d8391">in a PTY + worktree</text>
+        <path d="M212 92 L548 92" stroke="#7b6ef6" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+        <text x="380" y="80" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" fill="currentColor">launches with hooks + system prompt; types prompts</text>
+        <path d="M548 158 L212 158" stroke="#2fa35a" stroke-width="2" fill="none" marker-end="url(#arr)"/>
+        <text x="380" y="180" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" fill="currentColor">hooks + <tspan font-family="JetBrains Mono, monospace">ade</tspan> CLI → inbox → app</text>
+        <text x="380" y="214" text-anchor="middle" font-family="Inter, sans-serif" font-size="12" fill="#7d8391">status · summaries · usage · open file · reply to thread · create worktree · calendar · to-dos · build</text>
+      </svg>
+    </div>
+    <h3>ADE → agent</h3>
+    <ul>
+      <li>Each session launches <code>claude</code> with <code>--session-id</code> (or <code>--resume</code>), a settings file with <strong>hooks</strong> and a <strong>status-line</strong> command, and an appended system prompt that explains the <code>ade</code> command.</li>
+      <li>Comments on PDFs, annotated images and build errors are <strong>typed into the agent's prompt</strong> with bracketed paste, so a multi-line message arrives as one prompt (and queues if Claude is busy).</li>
+    </ul>
+    <h3>Agent → ADE</h3>
+    <ul>
+      <li><strong>Hooks</strong> (<code>UserPromptSubmit</code>, <code>Stop</code>, <code>Notification</code>, <code>PreToolUse</code>, <code>PostToolUse</code>) tell ADE when an agent starts working, finishes, needs input, or reads an image. On <em>Stop</em>, ADE reads the transcript for a one-line summary.</li>
+      <li>The <strong>status line</strong> reports context use, cost and the plan's 5-hour/weekly limits.</li>
+      <li>The <strong><code>ade</code> CLI</strong> (on every agent's PATH) lets Claude act on the app: <code>ade open plot.png</code> shows a figure beside me, <code>ade pdf.reply</code> answers a comment thread, <code>ade worktree.create</code> spins up another agent, <code>ade build</code> rebuilds the PDF, and <code>ade calendar</code> / <code>ade todo.add</code> read my schedule and add to-dos.</li>
+    </ul>
+    <p>All of this goes through plain files in <code>~/Library/Application Support/ADE</code> (an inbox the app polls and an outbox for replies), so it works from any process an agent spawns, with no server to run.</p>
+  </section>
+
+  <!-- ===================== AGENTS ===================== -->
+
+  <section id="sessions">
+    <p class="eyebrow">Agents</p>
+    <h2>Sessions &amp; the sidebar</h2>
+    <p class="lead">Every agent is a real Claude Code terminal that keeps running whether or not I'm looking at it.</p>
+    <ul>
+      <li>Opening a project starts a <code>claude</code> session in it using my login shell's environment. <kbd>⌘</kbd><kbd>T</kbd> adds another Claude session; <kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd> adds a plain shell.</li>
+      <li>The sidebar groups sessions by project and worktree, colour-coded per project. Each row shows the title Claude gives the task, a one-line summary of its last answer, its status and elapsed time.</li>
+      <li>Sessions run in the background: switching tabs only moves the terminal view, never the process.</li>
+      <li>Everything is saved: projects, worktrees, sessions, open files, comment threads and to-dos survive a restart, and each conversation resumes with <code>claude --resume</code> when I open it. Quitting while agents work asks first.</li>
+    </ul>
+    <figure>
+      <img src="images/hero.jpg" alt="Sidebar with sessions in several projects">
+      <figcaption>Sessions in five projects. Tabs above the terminal switch between sessions in the same project.</figcaption>
+    </figure>
+  </section>
+
+  <section id="status">
+    <p class="eyebrow">Agents</p>
+    <h2>Status &amp; review</h2>
+    <p class="lead">I always know which agent needs me.</p>
+    <ul>
+      <li>Statuses come from Claude Code hooks: <strong>Working</strong> (spinner), <strong>Needs input</strong> (orange, e.g. a permission prompt), <strong>Finished</strong> and <strong>Idle</strong>.</li>
+      <li>If a prompt finishes while I'm in another session or another app, the row turns <strong>green</strong> until I open it. The Dock badge counts sessions to review, <kbd>⇧</kbd><kbd>⌘</kbd><kbd>R</kbd> jumps to the next one, and a macOS notification fires when ADE is in the background.</li>
+      <li>Hovering a row shows a card with <em>You asked</em> and <em>Did</em>, so I can review without opening the session.</li>
+    </ul>
+    <div class="figure-row status-row">
+      <figure>
+        <img src="images/status-sidebar.jpg" alt="Sidebar showing a working session with a spinner, idle sessions, and a finished session highlighted in green">
+        <figcaption>Working (spinner), Idle, and a <strong>Finished</strong> session waiting for review.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/status-card.jpg" alt="Hover card for a session showing what was asked and what Claude did">
+        <figcaption>Hovering a session shows what I asked and what Claude did.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="worktrees">
+    <p class="eyebrow">Agents</p>
+    <h2>Worktrees</h2>
+    <p class="lead">Parallel agents get their own checkout so they never race on the same files.</p>
+    <ul>
+      <li><kbd>⇧</kbd><kbd>⌘</kbd><kbd>N</kbd>, the <strong>+</strong> menu, or a to-do creates <code>.claude/worktrees/&lt;name&gt;</code> on branch <code>worktree-&lt;name&gt;</code> and starts Claude in it, optionally with a first prompt. A loading spinner shows in the sidebar while <code>git worktree add</code> runs.</li>
+      <li>Worktrees appear as <em>project › name</em> groups under their project. The top bar shows how many commits the branch has that aren't merged yet.</li>
+      <li>Claude can create one itself with <code>ade worktree.create</code>, e.g. to fix a bug in parallel without disturbing the current task.</li>
+      <li>Removing a worktree runs <code>git worktree remove</code> (offering <code>--force</code> if it has uncommitted changes). Worktree folders are added to <code>.git/info/exclude</code>, so they never show up in <code>git status</code>.</li>
+    </ul>
+    <figure class="narrow">
+      <img src="images/worktree.jpg" alt="New worktree panel with a name and a first prompt for Claude">
+      <figcaption>Creating a worktree with a first task for the agent.</figcaption>
+    </figure>
+  </section>
+
+  <section id="open-project">
+    <p class="eyebrow">Agents</p>
+    <h2>Opening projects</h2>
+    <p class="lead">A Spotlight-style switcher for every project and folder on my machine.</p>
+    <ul>
+      <li><kbd>⌘</kbd><kbd>P</kbd> fuzzy-searches open projects and worktrees (with when they were last active) and folders under my project roots (marked when they're git repositories).</li>
+      <li><kbd>↩</kbd> opens a project and starts an agent in it, <kbd>⌥</kbd><kbd>↩</kbd> opens a shell instead, and <kbd>⌘</kbd><kbd>O</kbd> browses with Finder. Typing a new name creates a new project folder.</li>
+      <li><code>open -a ADE ~/some/folder</code> and the <code>ade://open?path=…</code> URL do the same from the command line or a launcher.</li>
+    </ul>
+    <figure class="narrow">
+      <img src="images/open-project.jpg" alt="Open project overlay listing projects and folders">
+      <figcaption>The project switcher.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ===================== DOCUMENTS ===================== -->
+
+  <section id="pdf-review">
+    <p class="eyebrow">Documents</p>
+    <h2>PDF review &amp; comments</h2>
+    <p class="lead">Select text in a PDF, write a comment, and it goes straight to Claude.</p>
+    <ol class="steps">
+      <li>Select a passage in the PDF; a <em>Note ↩</em> chip appears under it.</li>
+      <li>Write the comment and press <kbd>↩</kbd>. The passage is highlighted and a message goes into the project's Claude session with the thread id, page, quoted text and the <strong>source file and line</strong> (from SyncTeX, or by finding the quoted text in the <code>.tex</code>/<code>.md</code> sources).</li>
+      <li>Claude edits the source, rebuilds, and replies with <code>ade pdf.reply</code>. The reply appears in the thread, which shows a typing indicator while Claude works.</li>
+      <li>Reply in the thread to follow up, then <em>Resolve</em> or delete it. <em>‹ 1 of N ›</em> in the toolbar steps through threads.</li>
+    </ol>
+    <p>PDFs reload automatically when they're rebuilt, keeping my place, and highlights re-anchor to the quoted text after edits. LaTeX, Marp and Typst projects open their newest PDF automatically.</p>
+    <figure class="narrow">
+      <img src="images/pdf-comment.jpg" alt="Selected sentence in a PDF with the comment composer open">
+      <figcaption>Commenting on a sentence of my GamiBench paper. The comment is sent to the Claude session on the left.</figcaption>
+    </figure>
+  </section>
+
+  <section id="build">
+    <p class="eyebrow">Documents</p>
+    <h2>LaTeX build loop</h2>
+    <p class="lead">Build, see errors, and jump to them without leaving the PDF.</p>
+    <ul>
+      <li>Every PDF has a build bar: <strong>Build</strong> (<kbd>⌘</kbd><kbd>B</kbd>) with live status (spinner, ✓ with the time it took, or ✗ with an error count) and an <strong>Auto</strong> toggle that rebuilds whenever a source file is saved.</li>
+      <li>ADE detects how to build: the nearest <code>Makefile</code>, otherwise <code>latexmk</code> on the matching <code>.tex</code>, or Marp / Typst. The command can be overridden per PDF from the <strong>⋯</strong> menu, which also shows the last output.</li>
+      <li>Errors are parsed from the log into a panel at the bottom of the PDF. Clicking one shows the source around that line, <em>Open in ADE</em> jumps to it in the editor, and <em>Fix with Claude</em> sends the errors to the agent.</li>
+      <li><kbd>⌘</kbd>-click anywhere in the PDF to see the source behind it (SyncTeX when available, otherwise by matching the line's text).</li>
+      <li>Claude can trigger the same build with <code>ade build</code> and get the result and errors back.</li>
+    </ul>
+    <div class="figure-row">
+      <figure>
+        <img src="images/build.jpg" alt="Build bar with the build command menu open">
+        <figcaption>The build bar and its command menu.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/source-peek.jpg" alt="Source peek popover after command-clicking a paragraph in the PDF">
+        <figcaption><kbd>⌘</kbd>-click: the LaTeX behind a paragraph.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="editor">
+    <p class="eyebrow">Documents</p>
+    <h2>Source editor</h2>
+    <p class="lead">Small edits don't need another app: the <code>.tex</code> opens next to its PDF.</p>
+    <ul>
+      <li>A native editor for <code>.tex</code>, <code>.bib</code>, <code>.sty</code>, <code>.cls</code>, <code>.md</code>, <code>.typ</code> and <code>.txt</code>: line numbers, LaTeX/Markdown highlighting, undo, find (<kbd>⌘</kbd><kbd>F</kbd>), save (<kbd>⌘</kbd><kbd>S</kbd>), and smart quotes/autocorrect turned off so LaTeX isn't mangled.</li>
+      <li>Opening source from the PDF (⌘-click or an error) jumps to and flashes the line, and keeps the PDF open <strong>side by side</strong>. The split button shows any two tabs next to each other, and panes keep their sides.</li>
+      <li>When Claude edits the file, the editor reloads in place; if I have unsaved edits it asks whether to reload or keep mine instead of overwriting either.</li>
+      <li>Zoom with a pinch, <kbd>⌘</kbd><kbd>=</kbd> / <kbd>⌘</kbd><kbd>-</kbd>, or the −/+ in the editor header.</li>
+    </ul>
+    <figure>
+      <img src="images/editor.jpg" alt="LaTeX source in ADE's editor next to the compiled PDF">
+      <figcaption>The paper's source and PDF side by side; saving with Auto on rebuilds the PDF.</figcaption>
+    </figure>
+  </section>
+
+  <section id="images">
+    <p class="eyebrow">Documents</p>
+    <h2>Images &amp; video</h2>
+    <p class="lead">Plots appear next to the agent that made them.</p>
+    <ul>
+      <li>PNG, JPG, GIF, SVG and more open in the viewer with fit, 1:1, zoom and pinch; MP4/MOV/M4V play in a native player with full screen and picture-in-picture. Files reload when they're regenerated.</li>
+      <li>Claude shows me figures with <code>ade open plot.png</code>, and any image Claude <em>reads</em> in chat opens automatically, marked with ✦ on its tab.</li>
+      <li><kbd>⇧</kbd><kbd>⌘</kbd><kbd>E</kbd> quick-opens any PDF, image, video or source file in the project.</li>
+    </ul>
+    <div class="figure-row">
+      <figure>
+        <img src="images/images.jpg" alt="Analysis plot open in the viewer beside the agent's terminal">
+        <figcaption>A plot from my cell-tracking analysis.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/video.jpg" alt="A tracking movie playing in the viewer">
+        <figcaption>A tracking movie playing in the viewer.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="drawing">
+    <p class="eyebrow">Documents</p>
+    <h2>Drawing on images</h2>
+    <p class="lead">Circle what I mean and send it to Claude.</p>
+    <ul>
+      <li><strong>✎ Draw</strong> in the image toolbar adds pen, highlighter, arrow, box and circle tools in eight colours and three widths, with undo and clear. Marks stay attached through zooming and resizing.</li>
+      <li><strong>Send to Claude</strong> burns the marks into a full-resolution copy in <code>.ade/annotations/</code> (kept out of git) and sends it to the project's agent with my note and a summary of the marks. Claude Code attaches the image itself.</li>
+    </ul>
+    <figure>
+      <img src="images/drawing.jpg" alt="Plot with a red circle and arrow drawn on it and the Send to Claude bar">
+      <figcaption>Marking up a plot before sending it to the agent.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ===================== PLANNING ===================== -->
+
+  <section id="todos">
+    <p class="eyebrow">Planning</p>
+    <h2>To-dos &amp; Reminders</h2>
+    <p class="lead">A to-do list that can start agents.</p>
+    <ul>
+      <li><kbd>⌘</kbd><kbd>J</kbd> opens the list: <em>Today</em>, my own groups, <em>This evening</em>, <em>In progress</em> and <em>Completed</em>, with due dates (red when overdue).</li>
+      <li><strong>Swipe a to-do left</strong> (or click ✦) to open <em>Start agent in…</em>: pick a project and <kbd>↩</kbd> starts Claude on that to-do in a new worktree (<kbd>⌥</kbd><kbd>↩</kbd> uses the main checkout). The to-do moves to <em>In progress</em> with a live status chip.</li>
+      <li>To-dos sync both ways with an <strong>Apple Reminders</strong> list (including completion and due dates), so I can check them off on my phone. Claude can read and add to-dos with <code>ade todo.list</code> / <code>ade todo.add</code>.</li>
+    </ul>
+    <div class="figure-row">
+      <figure>
+        <img src="images/todos.jpg" alt="To-do list overlay">
+        <figcaption>The to-do list.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/todo-agent.jpg" alt="Start agent in picker opened under a to-do">
+        <figcaption>Swiping a to-do left to start an agent on it.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="home">
+    <p class="eyebrow">Planning</p>
+    <h2>Home, calendar &amp; activity</h2>
+    <p class="lead">Where every day starts.</p>
+    <ul>
+      <li><strong>Activity</strong>: my Claude Code history as a contribution heatmap (the same data as <code>/stats</code>), my <strong>GitHub contributions</strong> right below it, and stats behind a dropdown: sessions, messages, streaks, favourite model, tokens.</li>
+      <li><strong>Agents</strong> that are working, finished or need input, and recent <strong>projects</strong>.</li>
+      <li><strong>Today</strong>: Apple Calendar events (with <strong>+</strong> to turn one into a to-do) and to-dos that are due. The next event also sits in the top bar, and Claude can read my schedule with <code>ade calendar</code>.</li>
+    </ul>
+    <figure>
+      <img src="images/home.jpg" alt="Home screen with Claude and GitHub activity heatmaps, agents, usage and today's calendar">
+      <figcaption>Home.</figcaption>
+    </figure>
+  </section>
+
+  <section id="usage">
+    <p class="eyebrow">Planning</p>
+    <h2>Plan usage</h2>
+    <p class="lead">How much of my Claude plan I've used, without running <code>/usage</code>.</p>
+    <ul>
+      <li>The top-right gauge shows the current 5-hour window and the weekly limit; it turns orange and red as they fill up.</li>
+      <li>Hovering it shows reset times, the current session's context use and API-equivalent cost, and today's message count.</li>
+      <li>The numbers come from the <code>rate_limits</code> data Claude Code gives status-line commands, so ADE never needs my credentials, and any status line I configure myself keeps working.</li>
+    </ul>
+    <figure class="narrow">
+      <img src="images/usage.jpg" alt="Usage card with 5-hour and weekly bars and reset times">
+      <figcaption>The usage card.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ===================== REFERENCE ===================== -->
+
+  <section id="shortcuts">
+    <p class="eyebrow">Reference</p>
+    <h2>Keyboard shortcuts</h2>
+    <table>
+      <thead><tr><th>Keys</th><th>Action</th></tr></thead>
+      <tbody>
+        <tr><td><kbd>⌘</kbd><kbd>P</kbd></td><td>Open project</td></tr>
+        <tr><td><kbd>⌘</kbd><kbd>J</kbd></td><td>To-dos</td></tr>
+        <tr><td><kbd>⌘</kbd><kbd>T</kbd> / <kbd>⇧</kbd><kbd>⌘</kbd><kbd>T</kbd></td><td>New Claude session / new shell</td></tr>
+        <tr><td><kbd>⇧</kbd><kbd>⌘</kbd><kbd>N</kbd></td><td>New worktree</td></tr>
+        <tr><td><kbd>⌘</kbd><kbd>1</kbd> … <kbd>⌘</kbd><kbd>9</kbd></td><td>Jump to session N</td></tr>
+        <tr><td><kbd>⌃</kbd><kbd>⇥</kbd> / <kbd>⇧</kbd><kbd>⌘</kbd><kbd>]</kbd></td><td>Next session (with <kbd>⇧</kbd> / <kbd>[</kbd> for previous)</td></tr>
+        <tr><td><kbd>⇧</kbd><kbd>⌘</kbd><kbd>R</kbd></td><td>Next finished session</td></tr>
+        <tr><td><kbd>⇧</kbd><kbd>⌘</kbd><kbd>E</kbd></td><td>Open a file in the viewer</td></tr>
+        <tr><td><kbd>⇧</kbd><kbd>⌘</kbd><kbd>V</kbd></td><td>Toggle the viewer</td></tr>
+        <tr><td><kbd>⌘</kbd><kbd>B</kbd> / <kbd>⌘</kbd><kbd>S</kbd></td><td>Build the PDF / save in the editor</td></tr>
+        <tr><td><kbd>⌘</kbd><kbd>=</kbd> / <kbd>⌘</kbd><kbd>-</kbd></td><td>Text size (editor when focused, otherwise terminals)</td></tr>
+        <tr><td><kbd>⌘</kbd><kbd>\</kbd></td><td>Toggle the sidebar</td></tr>
+        <tr><td><kbd>⌘</kbd><kbd>0</kbd></td><td>Home</td></tr>
+        <tr><td><kbd>⌘</kbd><kbd>W</kbd> / <kbd>⌥</kbd><kbd>⌘</kbd><kbd>R</kbd></td><td>Close / restart session</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section id="cli">
+    <p class="eyebrow">Reference</p>
+    <h2>The <code>ade</code> CLI</h2>
+    <p>Every session has <code>ade</code> on its PATH (pre-approved in Claude's permissions), and Claude's system prompt explains it:</p>
+<pre><code>ade open &lt;file&gt;[:line]                   show a PDF, image, video or source file beside me
+ade pdf.reply &lt;thread-id&gt; "&lt;text&gt;"       reply to a PDF comment thread
+ade build [file.pdf]                     rebuild a PDF and print errors
+ade title "&lt;title&gt;"                      rename this session
+ade worktree.create name=&lt;slug&gt; prompt="&lt;task&gt;" [focus=true]
+ade calendar [days]                      list Apple Calendar events
+ade todo.list | ade todo.add "&lt;text&gt;"</code></pre>
+    <p>The app also handles <code>ade://todos</code>, <code>ade://search</code>, <code>ade://home</code>, <code>ade://open?path=&lt;dir&gt;&amp;prompt=&lt;text&gt;</code> and <code>ade://todo/add?text=&lt;text&gt;</code>, for Raycast, Alfred or Shortcuts.</p>
+  </section>
+
+  <section id="architecture">
+    <p class="eyebrow">Reference</p>
+    <h2>How it's built</h2>
+    <p>ADE is about 8,600 lines of Swift (SwiftUI with AppKit where it matters), packaged with Swift Package Manager. It uses <a href="https://github.com/migueldeicaza/SwiftTerm">SwiftTerm</a> for terminals and Apple's PDFKit, AVKit and EventKit.</p>
+    <ul>
+      <li><strong>State</strong>: a single store persisted to <code>~/Library/Application Support/ADE/state.json</code>, decoded tolerantly so new versions keep old state.</li>
+      <li><strong>Terminals</strong> are owned by a manager outside SwiftUI, so switching views only re-parents them and agents keep running.</li>
+      <li><strong>IPC</strong>: the <code>ade</code> bash script writes NUL-separated messages into an inbox the app polls; replies go to an outbox the script waits on.</li>
+      <li><strong>Status</strong> from Claude Code hooks and status-line data; <strong>summaries</strong> from the session transcript.</li>
+      <li><strong>Builds</strong> run off the main thread, with a file-system watcher (FSEvents) for auto-build and a log parser for errors.</li>
+    </ul>
+    <p>The repository has an organic commit history, one commit per feature or fix, each describing what it adds; see the <a href="https://github.com/stvngo/ade/commits/main">commit log</a>.</p>
+  </section>
+
+  <section id="install">
+    <p class="eyebrow">Reference</p>
+    <h2>Build &amp; run</h2>
+    <p>Requirements: macOS 14+, Xcode 15+ (Swift 5.9+), and the <a href="https://docs.anthropic.com/en/docs/claude-code">Claude Code</a> CLI on your login shell's PATH. LaTeX, <code>gh</code> and Marp are optional.</p>
+<pre><code>git clone https://github.com/stvngo/ade && cd ade
+./scripts/bundle.sh --run        # builds build/ADE.app and launches it
+./scripts/bundle.sh --install    # or copy it to /Applications</code></pre>
+    <p>On first use macOS asks for access to folders like Documents (needed to open projects there, like any terminal app), and, when you turn them on, Calendar and Reminders.</p>
+  </section>
+
+  <footer class="page-footer">
+    ADE · built for DSC 190 (Fall 2026) · <a href="https://github.com/stvngo/ade">github.com/stvngo/ade</a>
+  </footer>
+
+</div>
+</main>
+
+<script src="script.js"></script>
+</body>
+</html>
