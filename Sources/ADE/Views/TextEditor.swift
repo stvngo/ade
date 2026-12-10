@@ -4,6 +4,8 @@ import SwiftUI
 extension Notification.Name {
     /// Save every open editor with unsaved changes (⌘S, before builds, before quitting).
     static let adeSaveEditors = Notification.Name("ADESaveEditors")
+    /// The editor font size (zoom) changed.
+    static let adeEditorFontChanged = Notification.Name("ADEEditorFontChanged")
 }
 
 /// A request to show a line in an editor (from ⌘-click in a PDF or a build error).
@@ -16,12 +18,18 @@ struct EditorJump: Equatable {
 // MARK: - Syntax highlighting
 
 enum EditorTheme {
-    static let font = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
-    static let italicFont: NSFont = {
-        let d = font.fontDescriptor.withSymbolicTraits(.italic)
-        return NSFont(descriptor: d, size: 12.5) ?? font
-    }()
-    static let boldFont = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .semibold)
+    static let defaultFontSize: CGFloat = 12.5
+    static let fontSizeRange: ClosedRange<CGFloat> = 8...32
+    /// Current editor font size (set from Settings; shared by all editors).
+    static var fontSize: CGFloat = defaultFontSize
+
+    static var font: NSFont { NSFont.monospacedSystemFont(ofSize: fontSize, weight: .regular) }
+    static var italicFont: NSFont {
+        NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(.italic), size: fontSize) ?? font
+    }
+    static var boldFont: NSFont { NSFont.monospacedSystemFont(ofSize: fontSize, weight: .semibold) }
+    static var gutterFont: NSFont { NSFont.monospacedDigitSystemFont(ofSize: max(8, fontSize * 0.84), weight: .regular) }
+    static var gutterBoldFont: NSFont { NSFont.monospacedDigitSystemFont(ofSize: max(8, fontSize * 0.84), weight: .semibold) }
     static let text = NSColor(red: 0.86, green: 0.88, blue: 0.91, alpha: 1)
     static let command = NSColor(red: 0.62, green: 0.55, blue: 0.98, alpha: 1)
     static let environment = NSColor(red: 0.98, green: 0.66, blue: 0.30, alpha: 1)
@@ -50,21 +58,25 @@ final class SyntaxHighlighter: NSObject, NSTextStorageDelegate {
     private static func re(_ p: String, _ o: NSRegularExpression.Options = []) -> NSRegularExpression {
         try! NSRegularExpression(pattern: p, options: o)
     }
-    private static let latexRules: [(NSRegularExpression, [NSAttributedString.Key: Any])] = [
-        (re(#"[{}\[\]]"#), [.foregroundColor: EditorTheme.brace]),
-        (re(#"\\[A-Za-z@]+\*?|\\."#), [.foregroundColor: EditorTheme.command]),
-        (re(#"\\(?:begin|end)\{[^}\n]*\}"#), [.foregroundColor: EditorTheme.environment]),
-        (re(#"\\(?:section|subsection|subsubsection|chapter|paragraph)\*?\{[^}\n]*\}"#), [.font: EditorTheme.boldFont]),
-        (re(#"\$\$[^$]*\$\$|\$[^$\n]*\$|\\\([^\n]*?\\\)|\\\[[^\n]*?\\\]"#), [.foregroundColor: EditorTheme.math]),
-        (re(#"(?<!\\)%.*$"#, [.anchorsMatchLines]), [.foregroundColor: EditorTheme.comment, .font: EditorTheme.italicFont]),
+
+    enum Style { case normal, bold, italic }
+    struct Rule { var regex: NSRegularExpression; var color: NSColor?; var style: Style = .normal }
+
+    private static let latexRules: [Rule] = [
+        Rule(regex: re(#"[{}\[\]]"#), color: EditorTheme.brace),
+        Rule(regex: re(#"\\[A-Za-z@]+\*?|\\."#), color: EditorTheme.command),
+        Rule(regex: re(#"\\(?:begin|end)\{[^}\n]*\}"#), color: EditorTheme.environment),
+        Rule(regex: re(#"\\(?:section|subsection|subsubsection|chapter|paragraph)\*?\{[^}\n]*\}"#), color: nil, style: .bold),
+        Rule(regex: re(#"\$\$[^$]*\$\$|\$[^$\n]*\$|\\\([^\n]*?\\\)|\\\[[^\n]*?\\\]"#), color: EditorTheme.math),
+        Rule(regex: re(#"(?<!\\)%.*$"#, [.anchorsMatchLines]), color: EditorTheme.comment, style: .italic),
     ]
-    private static let markdownRules: [(NSRegularExpression, [NSAttributedString.Key: Any])] = [
-        (re(#"^#{1,6} .*$"#, [.anchorsMatchLines]), [.foregroundColor: EditorTheme.heading, .font: EditorTheme.boldFont]),
-        (re(#"\*\*[^*\n]+\*\*"#), [.font: EditorTheme.boldFont]),
-        (re(#"`[^`\n]+`"#), [.foregroundColor: EditorTheme.environment]),
-        (re(#"\$[^$\n]*\$"#), [.foregroundColor: EditorTheme.math]),
-        (re(#"^\s*(?:[-*+]|\d+\.) "#, [.anchorsMatchLines]), [.foregroundColor: EditorTheme.command]),
-        (re(#"<!--[\s\S]*?-->"#), [.foregroundColor: EditorTheme.comment]),
+    private static let markdownRules: [Rule] = [
+        Rule(regex: re(#"^#{1,6} .*$"#, [.anchorsMatchLines]), color: EditorTheme.heading, style: .bold),
+        Rule(regex: re(#"\*\*[^*\n]+\*\*"#), color: nil, style: .bold),
+        Rule(regex: re(#"`[^`\n]+`"#), color: EditorTheme.environment),
+        Rule(regex: re(#"\$[^$\n]*\$"#), color: EditorTheme.math),
+        Rule(regex: re(#"^\s*(?:[-*+]|\d+\.) "#, [.anchorsMatchLines]), color: EditorTheme.command),
+        Rule(regex: re(#"<!--[\s\S]*?-->"#), color: EditorTheme.comment),
     ]
 
     static var baseAttributes: [NSAttributedString.Key: Any] {
@@ -74,15 +86,20 @@ final class SyntaxHighlighter: NSObject, NSTextStorageDelegate {
     func highlight(_ storage: NSTextStorage, in range: NSRange) {
         guard range.length > 0 else { return }
         storage.setAttributes(Self.baseAttributes, range: range)
-        let rules: [(NSRegularExpression, [NSAttributedString.Key: Any])]
+        let rules: [Rule]
         switch language {
         case .latex: rules = Self.latexRules
         case .markdown: rules = Self.markdownRules
         case .plain: return
         }
         let text = storage.string
-        for (regex, attrs) in rules {
-            regex.enumerateMatches(in: text, range: range) { match, _, _ in
+        let bold = EditorTheme.boldFont, italic = EditorTheme.italicFont
+        for rule in rules {
+            var attrs: [NSAttributedString.Key: Any] = [:]
+            if let c = rule.color { attrs[.foregroundColor] = c }
+            if rule.style == .bold { attrs[.font] = bold }
+            if rule.style == .italic { attrs[.font] = italic }
+            rule.regex.enumerateMatches(in: text, range: range) { match, _, _ in
                 if let r = match?.range { storage.addAttributes(attrs, range: r) }
             }
         }
@@ -133,7 +150,7 @@ final class LineNumberGutter: NSView {
         }
         lineStarts = starts
         let digits = max(3, String(starts.count).count)
-        let w = CGFloat(digits) * 8 + 18
+        let w = CGFloat(digits) * ceil(EditorTheme.fontSize * 0.84 * 0.62) + 18
         if w != width { width = w; onWidthChange?(w) }
         needsDisplay = true
     }
@@ -163,10 +180,8 @@ final class LineNumberGutter: NSView {
         let chars = lm.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
         let text = tv.string as NSString
         let current = lineIndex(for: tv.selectedRange().location)
-        let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .regular),
-                                                    .foregroundColor: EditorTheme.gutter]
-        let currentAttrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 10.5, weight: .semibold),
-                                                           .foregroundColor: EditorTheme.text]
+        let attrs: [NSAttributedString.Key: Any] = [.font: EditorTheme.gutterFont, .foregroundColor: EditorTheme.gutter]
+        let currentAttrs: [NSAttributedString.Key: Any] = [.font: EditorTheme.gutterBoldFont, .foregroundColor: EditorTheme.text]
         var line = lineIndex(for: chars.location)
         while line < lineStarts.count {
             let index = lineStarts[line]
@@ -191,6 +206,23 @@ final class LineNumberGutter: NSView {
 /// Container that lays out the gutter and the scroll view side by side.
 final class EditorContainer: NSView {
     override var isFlipped: Bool { true }
+}
+
+/// Text view that turns trackpad pinches into font-size zoom.
+final class EditorTextView: NSTextView {
+    var onZoom: ((CGFloat) -> Void)?
+    private var pinch: CGFloat = 0
+
+    override func magnify(with event: NSEvent) {
+        guard let onZoom else { return super.magnify(with: event) }
+        pinch += event.magnification
+        // Step one point per ~8% of pinch, so zooming feels smooth but not jumpy.
+        while abs(pinch) >= 0.08 {
+            onZoom(pinch > 0 ? 1 : -1)
+            pinch -= pinch > 0 ? 0.08 : -0.08
+        }
+        if event.phase == .ended || event.phase == .cancelled { pinch = 0 }
+    }
 }
 
 // MARK: - Editor controller
@@ -223,7 +255,7 @@ final class EditorController: NSObject, NSTextViewDelegate {
         self.path = path
         highlighter = SyntaxHighlighter(path: path)
         scrollView = NSScrollView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
-        textView = NSTextView(usingTextLayoutManager: false)   // TextKit 1 for the line-number ruler
+        textView = EditorTextView(usingTextLayoutManager: false)   // TextKit 1 for the line-number gutter
         textView.frame = NSRect(x: 0, y: 0, width: 800, height: 600)
         super.init()
 
@@ -269,6 +301,7 @@ final class EditorController: NSObject, NSTextViewDelegate {
         ruler.onWidthChange = { [weak self] w in self?.layoutGutter(width: w) }
 
         NotificationCenter.default.addObserver(self, selector: #selector(saveIfDirty), name: .adeSaveEditors, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(applyFontSize), name: .adeEditorFontChanged, object: nil)
         scrollView.contentView.postsBoundsChangedNotifications = true
         NotificationCenter.default.addObserver(forName: NSView.boundsDidChangeNotification, object: scrollView.contentView,
                                                queue: .main) { [weak self] _ in self?.ruler.needsDisplay = true }
@@ -325,6 +358,9 @@ final class EditorController: NSObject, NSTextViewDelegate {
         textView.undoManager?.removeAllActions()
     }
 
+    /// Told when the file is saved from ADE (auto-build listens).
+    var onSave: ((String) -> Void)?
+
     @discardableResult
     func save() -> Bool {
         do {
@@ -332,6 +368,7 @@ final class EditorController: NSObject, NSTextViewDelegate {
             lastModified = modificationDate()
             isDirty = false
             hasConflict = false
+            onSave?(path)
             return true
         } catch {
             NSSound.beep()
@@ -340,6 +377,20 @@ final class EditorController: NSObject, NSTextViewDelegate {
     }
 
     @objc func saveIfDirty() { if isDirty { save() } }
+
+    /// Re-applies fonts after a zoom change, keeping the cursor line in view.
+    @objc func applyFontSize() {
+        guard let storage = textView.textStorage else { return }
+        let caret = textView.selectedRange()
+        textView.font = EditorTheme.font
+        textView.typingAttributes = SyntaxHighlighter.baseAttributes
+        storage.beginEditing()
+        highlighter.highlight(storage, in: NSRange(location: 0, length: storage.length))
+        storage.endEditing()
+        textView.scrollRangeToVisible(caret)
+        ruler.rebuildLineIndex()
+        ruler.needsDisplay = true
+    }
 
     /// Picks up edits made outside ADE (e.g. Claude changing the file).
     private func checkDisk() {
@@ -461,6 +512,20 @@ struct TextFilePane: View {
             }
             Spacer()
             Text("Ln \(model.line), Col \(model.column)").font(.system(size: 10.5).monospacedDigit()).foregroundStyle(.secondary)
+            HStack(spacing: 0) {
+                Button { store.zoomEditor(by: -1) } label: { Image(systemName: "minus").font(.system(size: 9, weight: .semibold)) }
+                    .help("Zoom out (⌘- or pinch)")
+                Button { store.resetEditorZoom() } label: {
+                    Text("\(Int((store.settings.editorFontSize / Double(EditorTheme.defaultFontSize) * 100).rounded()))%")
+                        .font(.system(size: 10.5).monospacedDigit())
+                        .frame(minWidth: 34)
+                }
+                .help("Reset zoom")
+                Button { store.zoomEditor(by: 1) } label: { Image(systemName: "plus").font(.system(size: 9, weight: .semibold)) }
+                    .help("Zoom in (⌘= or pinch)")
+            }
+            .buttonStyle(HoverButtonStyle(padding: 3))
+            .foregroundStyle(.secondary)
             Button { model.controller?.save() } label: {
                 Text("Save").font(.system(size: 11, weight: .semibold))
             }
@@ -507,6 +572,12 @@ final class EditorRegistry {
 
     var dirtyPaths: [String] { controllers.values.filter(\.isDirty).map(\.path) }
 
+    /// The editor that has keyboard focus, if any.
+    var focused: EditorController? {
+        guard let tv = NSApp.keyWindow?.firstResponder as? NSTextView else { return nil }
+        return controllers.values.first { $0.textView === tv }
+    }
+
     /// ⌘S: saves the editor being typed in, or every editor with unsaved edits.
     func saveFocused() {
         if let tv = NSApp.keyWindow?.firstResponder as? NSTextView,
@@ -531,6 +602,8 @@ final class EditorModel: ObservableObject {
         guard controller == nil else { return }
         self.store = store
         let c = store.editors.controller(for: path)
+        c.onSave = { [weak store] path in store?.builds.sourceSaved(path) }
+        (c.textView as? EditorTextView)?.onZoom = { [weak store] step in store?.zoomEditor(by: Double(step)) }
         dirty = c.isDirty
         conflict = c.hasConflict
         c.onDirtyChange = { [weak self] dirty in

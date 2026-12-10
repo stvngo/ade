@@ -18,8 +18,22 @@ final class AppStore: ObservableObject {
     @Published var todoGroups: [TodoGroup] = PersistedState.defaultGroups
     @Published var todos: [TodoItem] = []
     @Published var settings = Settings() {
-        didSet { if oldValue.terminalFontSize != settings.terminalFontSize { terminals.reapplyAppearance() } }
+        didSet {
+            if oldValue.terminalFontSize != settings.terminalFontSize { terminals.reapplyAppearance() }
+            EditorTheme.fontSize = CGFloat(settings.editorFontSize)
+            if oldValue.editorFontSize != settings.editorFontSize {
+                NotificationCenter.default.post(name: .adeEditorFontChanged, object: nil)
+            }
+        }
     }
+
+    /// Editor zoom, in font points (pinch, ⌘= / ⌘- while editing, header buttons).
+    func zoomEditor(by points: Double) {
+        let range = EditorTheme.fontSizeRange
+        settings.editorFontSize = min(Double(range.upperBound), max(Double(range.lowerBound), settings.editorFontSize + points))
+    }
+
+    func resetEditorZoom() { settings.editorFontSize = Double(EditorTheme.defaultFontSize) }
     /// nil shows the Home screen.
     @Published var selectedSessionId: UUID?
     /// Latest Claude plan usage (5-hour and weekly windows), from Claude Code's status-line data.
@@ -659,12 +673,25 @@ final class AppStore: ObservableObject {
     /// Opens a source file in ADE's editor at a line. If a PDF was showing, it stays open
     /// side by side (source left, PDF right).
     func openSource(_ file: String, line: Int?, wsId: UUID) {
-        let previous = workspace(wsId)?.selectedFile
-        openFile(file, in: wsId)
-        if let previous, previous != file, FileKind(path: previous) == .pdf {
-            updateWorkspace(wsId) { $0.splitFile = previous }
+        guard let ws = workspace(wsId) else { return }
+        defer { if let line { editorJump = EditorJump(path: file, line: line) } }
+        // Already on screen (either side): just jump; never rearrange the panes.
+        if ws.selectedFile == file || ws.splitFile == file {
+            updateWorkspace(wsId) { $0.filePaneVisible = true }
+            return
         }
-        if let line { editorJump = EditorJump(path: file, line: line) }
+        updateWorkspace(wsId) { ws in
+            if !ws.openFiles.contains(file) { ws.openFiles.append(file) }
+            ws.filePaneVisible = true
+            let left = ws.selectedFile, right = ws.splitFile
+            if let left, FileKind(path: left) == .pdf, right == nil || FileKind(path: right!) != .pdf {
+                ws.splitFile = file          // PDF stays on the left, source opens on the right
+            } else if let right, FileKind(path: right) == .pdf {
+                ws.selectedFile = file       // PDF stays on the right, source opens on the left
+            } else {
+                ws.selectedFile = file
+            }
+        }
     }
 
     func closeFile(_ path: String, in wsId: UUID) {

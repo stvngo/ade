@@ -6,6 +6,8 @@ import SwiftUI
 struct FilePane: View {
     @EnvironmentObject var store: AppStore
     let workspace: Workspace
+    /// Which side of a split the user last clicked (the side a newly chosen tab replaces).
+    @State private var activeRight = false
 
     private var selected: String? { workspace.selectedFile ?? workspace.openFiles.first }
 
@@ -45,11 +47,13 @@ struct FilePane: View {
         .clipShape(RoundedRectangle(cornerRadius: 8))
     }
 
+    /// Panes never trade places: clicking a visible tab just focuses its side; another tab
+    /// replaces the side that was focused last.
     private func select(_ file: String) {
+        if file == selected { activeRight = false; return }
+        if file == split { activeRight = true; return }
         store.updateWorkspace(workspace.id) { ws in
-            // Clicking the split-side tab swaps the two sides.
-            if ws.splitFile == file { ws.splitFile = ws.selectedFile }
-            ws.selectedFile = file
+            if split != nil && activeRight { ws.splitFile = file } else { ws.selectedFile = file }
         }
     }
 
@@ -86,10 +90,10 @@ struct FilePane: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 2) {
                     ForEach(workspace.openFiles, id: \.self) { file in
-                        FileTab(file: file, selected: file == selected,
+                        FileTab(file: file, selected: split == nil ? file == selected : file == (activeRight ? split : selected),
                                 color: store.color(for: workspace.projectId),
                                 claudeRead: store.filesClaudeRead.contains(file),
-                                inSplit: file == split,
+                                inSplit: split != nil && (file == split || file == selected),
                                 dirty: store.dirtyFiles.contains(file),
                                 onSelect: { select(file) },
                                 onClose: { close(file) })

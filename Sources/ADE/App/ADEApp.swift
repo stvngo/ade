@@ -226,10 +226,17 @@ struct ADECommands: Commands {
             Button("Toggle Viewer") { store.toggleFilePane() }
                 .keyboardShortcut("v", modifiers: [.command, .shift])
             Divider()
-            Button("Bigger Text") { store.settings.terminalFontSize = min(28, store.settings.terminalFontSize + 1) }
-                .keyboardShortcut("=")
-            Button("Smaller Text") { store.settings.terminalFontSize = max(9, store.settings.terminalFontSize - 1) }
-                .keyboardShortcut("-")
+            // Zooms the source editor when it has focus, otherwise the terminals.
+            Button("Bigger Text") {
+                if store.editors.focused != nil { store.zoomEditor(by: 1) }
+                else { store.settings.terminalFontSize = min(28, store.settings.terminalFontSize + 1) }
+            }
+            .keyboardShortcut("=")
+            Button("Smaller Text") {
+                if store.editors.focused != nil { store.zoomEditor(by: -1) }
+                else { store.settings.terminalFontSize = max(9, store.settings.terminalFontSize - 1) }
+            }
+            .keyboardShortcut("-")
         }
     }
 

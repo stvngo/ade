@@ -560,18 +560,17 @@ struct PDFReviewPane: View {
             if let err = model.loadError {
                 Text(err).foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            toolbar(threads)
-                .padding(10)
             VStack {
-                HStack {
+                // One row so the build bar and the comment toolbar never overlap.
+                HStack(alignment: .top, spacing: 8) {
                     BuildBar(pdf: path, workspaceId: workspaceId)
-                    Spacer()
+                    Spacer(minLength: 0)
+                    toolbar(threads)
                 }
                 Spacer()
                 BuildIssuesPanel(pdf: path, workspaceId: workspaceId)
             }
             .padding(10)
-            .allowsHitTesting(true)
         }
     }
 
@@ -586,7 +585,9 @@ struct PDFReviewPane: View {
                 Button { step(1, threads) } label: { Image(systemName: "chevron.right") }
                 Divider().frame(height: 14).padding(.horizontal, 3)
             } else {
-                Text("Select text to comment · ⌘-click for source").font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 6)
+                Image(systemName: "info.circle")
+                    .font(.system(size: 11)).foregroundStyle(.secondary).padding(.horizontal, 4)
+                    .help("Select text to comment for Claude · ⌘-click to jump to the source")
             }
             Button { model.showResolved.toggle() } label: {
                 Image(systemName: model.showResolved ? "checkmark.circle.fill" : "checkmark.circle")

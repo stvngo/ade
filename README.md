@@ -52,9 +52,11 @@ system fonts throughout (SF Pro for UI, SF Mono for terminals).
 - **⌘-click in a PDF** jumps to that spot in the source (SyncTeX when available, otherwise by matching
   the line's text): a peek of the surrounding code with *Open in ADE* and *Comment…*.
 - **Built-in editor** for `.tex`, `.bib`, `.sty`, `.cls`, `.md`, `.typ` and `.txt`: line numbers,
-  LaTeX/Markdown highlighting, undo, ⌘F find, ⌘S save, soft wrap, and smart quotes/autocorrect off.
+  LaTeX/Markdown highlighting, undo, ⌘F find, ⌘S save, soft wrap, zoom (pinch, ⌘= / ⌘- while editing,
+  or the −/+ in its header), and smart quotes/autocorrect off.
   Opening source from a PDF jumps to and flashes the line and shows it **side by side** with the PDF
-  (the split button in the viewer tab bar toggles any two tabs). When Claude edits the file the editor
+  (the split button in the viewer tab bar toggles any two tabs; panes keep their sides, clicking a
+  visible tab just focuses it). When Claude edits the file the editor
   reloads in place; if you have unsaved edits it asks *Reload from Disk* or *Keep Mine* instead.
   Building saves first, and closing or quitting with unsaved changes asks. `ade open file.tex:42`
   lets Claude show you a line.
@@ -133,7 +135,7 @@ there, like any terminal app) and, when you connect it, your calendars.
 | ⌘\\ | Toggle sidebar |
 | ⌘0 | Home |
 | ⌘W / ⌥⌘R | Close / restart session |
-| ⌘= / ⌘- | Terminal text size |
+| ⌘= / ⌘- | Text size (the editor when it's focused, otherwise terminals) |
 
 ## The `ade` CLI
 

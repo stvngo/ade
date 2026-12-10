@@ -204,6 +204,8 @@ struct Settings: Codable, Hashable {
     /// Two-way sync of to-dos with an Apple Reminders list.
     var syncReminders = false
     var remindersListId: String?
+    /// Font size of ADE's source editor (zoom).
+    var editorFontSize: Double = 12.5
 
     static var defaultRoots: [String] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
@@ -228,6 +230,7 @@ extension Settings {
         showImagesClaudeReads = try c.decodeIfPresent(Bool.self, forKey: .showImagesClaudeReads) ?? showImagesClaudeReads
         syncReminders = try c.decodeIfPresent(Bool.self, forKey: .syncReminders) ?? syncReminders
         remindersListId = try c.decodeIfPresent(String.self, forKey: .remindersListId)
+        editorFontSize = try c.decodeIfPresent(Double.self, forKey: .editorFontSize) ?? editorFontSize
     }
 }
 
